@@ -77,11 +77,18 @@ void MzIme::Attach(HINSTANCE hInstance)
     ::InitializeCriticalSection(&m_initLock);
 }
 
-BOOL MzIme::EnsureInitialized(DWORD dwSystemInfoFlags)
+void MzIme::RecordSystemInfoFlags(DWORD dwSystemInfoFlags)
+{
+    if (!(dwSystemInfoFlags & IME_SYSINFO_WINLOGON))
+        return;
+    ::EnterCriticalSection(&m_initLock);
+    m_bWinLogOn = TRUE;
+    ::LeaveCriticalSection(&m_initLock);
+}
+
+BOOL MzIme::EnsureInitialized()
 {
     ::EnterCriticalSection(&m_initLock);
-    if (dwSystemInfoFlags & IME_SYSINFO_WINLOGON)
-        m_bWinLogOn = TRUE;
     if (!m_initialized) {
         m_initialized = Init(m_hInst);
         if (!m_initialized)
