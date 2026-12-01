@@ -4,6 +4,7 @@
 #include "../ime/immdev.h"
 
 typedef BOOL (WINAPI *ImeInquireProc)(LPIMEINFO, LPTSTR, DWORD);
+typedef BOOL (WINAPI *ImeSelectProc)(HIMC, BOOL);
 
 struct LoadData {
     const wchar_t *path;
@@ -30,6 +31,12 @@ static DWORD WINAPI InquireIme(void *parameter)
     return inquire(&info, className, IME_SYSINFO_WINLOGON) &&
            lstrcmp(className, TEXT("MZIMEUI")) == 0 &&
            (info.fdwProperty & IME_PROP_UNICODE) != 0;
+}
+
+static DWORD WINAPI SelectIme(void *parameter)
+{
+    ImeSelectProc select = reinterpret_cast<ImeSelectProc>(parameter);
+    return select(NULL, TRUE);
 }
 
 static void WaitForSuccess(HANDLE thread, DWORD timeout, const char *operation)
@@ -59,7 +66,6 @@ int wmain(int argc, wchar_t **argv)
     if (!thread)
         return 1;
     WaitForSuccess(thread, 3000, "LoadLibrary while dictionary mutex is held");
-    ReleaseMutex(mutex);
 
     const char *exports[] = {
         "ImeConversionList", "ImeConfigure", "ImeDestroy", "ImeEscape",
@@ -77,17 +83,26 @@ int wmain(int argc, wchar_t **argv)
 
     ImeInquireProc inquire = reinterpret_cast<ImeInquireProc>(
         GetProcAddress(data.module, "ImeInquire"));
-    if (!inquire)
+    ImeSelectProc select = reinterpret_cast<ImeSelectProc>(
+        GetProcAddress(data.module, "ImeSelect"));
+    if (!inquire || !select)
         return 1;
+    thread = CreateThread(NULL, 0, InquireIme,
+                          reinterpret_cast<void *>(inquire), 0, NULL);
+    if (!thread)
+        return 1;
+    WaitForSuccess(thread, 3000, "ImeInquire while dictionary mutex is held");
+    ReleaseMutex(mutex);
+
     HANDLE threads[2];
     for (int i = 0; i < 2; ++i) {
-        threads[i] = CreateThread(NULL, 0, InquireIme,
-                                  reinterpret_cast<void *>(inquire), 0, NULL);
+        threads[i] = CreateThread(NULL, 0, SelectIme,
+                                  reinterpret_cast<void *>(select), 0, NULL);
         if (!threads[i])
             return 1;
     }
     for (int i = 0; i < 2; ++i)
-        WaitForSuccess(threads[i], 30000, "Concurrent ImeInquire");
+        WaitForSuccess(threads[i], 30000, "Concurrent ImeSelect");
 
     HANDLE mapping = OpenFileMappingW(FILE_MAP_READ, FALSE, L"BasicDictObjectFileMapping");
     if (!mapping) {

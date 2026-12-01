@@ -16,8 +16,7 @@ BOOL WINAPI ImeInquire(LPIMEINFO lpIMEInfo, TCHAR *lpszClassName,
     FOOTMARK_FORMAT("(%p, %p, 0x%08lX)\n",
                     lpIMEInfo, lpszClassName, dwSystemInfoFlags);
 
-    if (!TheIME.EnsureInitialized(dwSystemInfoFlags))
-        FOOTMARK_RETURN_INT(FALSE);
+    TheIME.RecordSystemInfoFlags(dwSystemInfoFlags);
 
     lpIMEInfo->dwPrivateDataSize = sizeof(UIEXTRA);
     lpIMEInfo->fdwProperty =
@@ -294,6 +293,9 @@ BOOL WINAPI NotifyIME(HIMC hIMC, DWORD dwAction, DWORD dwIndex, DWORD dwValue)
 BOOL WINAPI ImeSelect(HIMC hIMC, BOOL fSelect)
 {
     FOOTMARK_FORMAT("(%p, %u)\n", hIMC, fSelect);
+
+    if (fSelect && !TheIME.EnsureInitialized())
+        FOOTMARK_RETURN_INT(FALSE);
 
     if (fSelect) TheIME.UpdateIndicIcon(hIMC);
     if (hIMC != NULL) {

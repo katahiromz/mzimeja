@@ -607,9 +607,10 @@ public:
     MzIme();
     void Attach(HINSTANCE hInstance);
     void Detach();
+    void RecordSystemInfoFlags(DWORD dwSystemInfoFlags);
     // 初期化。
     BOOL Init(HINSTANCE hInstance);
-    BOOL EnsureInitialized(DWORD dwSystemInfoFlags);
+    BOOL EnsureInitialized();
     // ウィンドウクラスの登録。
     BOOL RegisterClasses(HINSTANCE hInstance);
     void UnregisterClasses();
