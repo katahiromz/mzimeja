@@ -22,8 +22,8 @@ LANGUAGE LANG_JAPANESE, SUBLANG_DEFAULT
 // RT_VERSION
 
 1 VERSIONINFO
-FILEVERSION     1, 0, 1, 2
-PRODUCTVERSION  1, 0, 1, 2
+FILEVERSION     1, 0, 1, 3
+PRODUCTVERSION  1, 0, 1, 3
 FILEOS          VOS_NT_WINDOWS32
 FILETYPE        VFT_APP
 {
@@ -33,10 +33,10 @@ FILETYPE        VFT_APP
         {
             VALUE "CompanyName", "片山博文MZ"
             VALUE "FileDescription", "MZ-IME日本語入力 IMEパッド"
-            VALUE "FileVersion", "1.0.1.2"
+            VALUE "FileVersion", "1.0.1.3"
             VALUE "LegalCopyright", "Copyright (C) 2016-2017 片山博文MZ."
             VALUE "ProductName", "MZ-IME日本語入力"
-            VALUE "ProductVersion", "1.0.1.2"
+            VALUE "ProductVersion", "1.0.1.3"
         }
     }
     BLOCK "VarFileInfo"
