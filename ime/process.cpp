@@ -31,6 +31,12 @@ inline BOOL isOpenCloseKey(UINT vk) {
 static BOOL s_bOpenCloseHandled = FALSE; // 今回の押下で既に切り替えたか
 static BOOL s_bOpenAtProcessKey = FALSE; // VK_KANJI 用
 
+static void InsertSpaceResult(InputContext *lpIMC, WCHAR ch)
+{
+    lpIMC->AddChar(ch, ch);
+    lpIMC->MakeResult();
+}
+
 //////////////////////////////////////////////////////////////////////////////
 
 BOOL
@@ -79,13 +85,13 @@ DoProcessKey(
                     if (bCompStr) {
                         lpIMC->AddChar(L'　', UNICODE_NULL); // U+3000
                     } else {
-                        TheIME.GenerateMessage(WM_IME_CHAR, L'　', 1); // U+3000
+                        InsertSpaceResult(lpIMC, L'　'); // U+3000
                     }
                 } else { // 半角スペース
                     if (bCompStr) {
                         lpIMC->AddChar(L' ', UNICODE_NULL);
                     } else {
-                        TheIME.GenerateMessage(WM_IME_CHAR, L' ', 1);
+                        InsertSpaceResult(lpIMC, L' ');
                     }
                 }
             }
@@ -95,9 +101,9 @@ DoProcessKey(
                     lpIMC->Convert(bShift); // スペースは変換キーの代わりになる
                 } else {
                     if (Config_GetDWORD(TEXT("bNoFullwidthSpace"), FALSE)) { // 全角スペース禁止？
-                        TheIME.GenerateMessage(WM_IME_CHAR, L' ', 1); // 半角スペース
+                        InsertSpaceResult(lpIMC, L' '); // 半角スペース
                     } else {
-                        TheIME.GenerateMessage(WM_IME_CHAR, L'　', 1); // U+3000
+                        InsertSpaceResult(lpIMC, L'　'); // U+3000
                     }
                 }
             }
