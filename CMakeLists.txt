@@ -63,7 +63,7 @@ if(MSVC)
 endif()
 
 if(MSVC)
-    set(BUILD_TOOLS_DIR "${CMAKE_SOURCE_DIR}/build_tools")
+    set(BUILD_TOOLS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/build_tools")
     set(MCPP_EXECUTABLE "${BUILD_TOOLS_DIR}/mcpp.exe")
     set(WINDRES_EXECUTABLE "${BUILD_TOOLS_DIR}/windres.exe")
     if(NOT EXISTS "${MCPP_EXECUTABLE}" OR NOT EXISTS "${WINDRES_EXECUTABLE}")
