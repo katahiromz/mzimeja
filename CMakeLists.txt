@@ -7,7 +7,7 @@
 cmake_minimum_required(VERSION 3.12)
 
 # project name, version, and languages
-project(mzimeja VERSION 1.0.1.3 LANGUAGES CXX)
+project(mzimeja VERSION 1.0.1.4 LANGUAGES CXX)
 if(NOT MSVC)
     enable_language(RC)
 endif()
