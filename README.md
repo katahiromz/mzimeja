@@ -67,7 +67,7 @@ When Vibrato is enabled but not available (e.g., dictionary not found), MZ-IMEja
 
 ### License
 
-- MZ-IME Japanese Input: GPLv3
+- MZ-IME Japanese Input: GPL 3.0
 - Vibrato: MIT / Apache 2.0
 
 For more details, please refer to [README_ja.txt](README_ja.txt) (Japanese documentation).
