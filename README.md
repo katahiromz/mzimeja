@@ -20,7 +20,7 @@ MZ-IMEja supports the high-performance morphological analysis engine [Vibrato](h
 - **3x faster** conversion compared to the legacy engine (target)
 - **Improved accuracy** through better morphological analysis (target)
 - **Compact dictionary** using Vibrato's efficient storage format (target)
-- **License**: MIT / Apache 2.0 (compatible with GPLv3)
+- **License**: GPL 3.0 / Apache 2.0 (compatible with GPLv3)
 
 ### Build with Vibrato
 
@@ -67,7 +67,7 @@ When Vibrato is enabled but not available (e.g., dictionary not found), MZ-IMEja
 
 ### License
 
-- MZ-IMEja: GPLv3
+- MZ-IME Japanese Input: GPLv3
 - Vibrato: MIT / Apache 2.0
 
 For more details, please refer to [README_ja.txt](README_ja.txt) (Japanese documentation).
