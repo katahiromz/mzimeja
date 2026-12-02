@@ -597,6 +597,7 @@ public:
     HINSTANCE m_hInst; // IMEのインスタンス。
     HKL m_hMyKL; // このIMEのHKL。
     BOOL m_bWinLogOn; // ログオン中か？
+    BOOL m_classesRegistered;
     LPTRANSMSGLIST m_lpCurTransKey;
     UINT m_uNumTransKey;
     BOOL m_fOverflowKey;
@@ -608,6 +609,7 @@ public:
     void Attach(HINSTANCE hInstance);
     void Detach();
     void RecordSystemInfoFlags(DWORD dwSystemInfoFlags);
+    BOOL EnsureClassesRegistered();
     // 初期化。
     BOOL Init(HINSTANCE hInstance);
     BOOL EnsureInitialized();

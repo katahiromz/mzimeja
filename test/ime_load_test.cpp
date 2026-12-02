@@ -92,6 +92,18 @@ int wmain(int argc, wchar_t **argv)
     if (!thread)
         return 1;
     WaitForSuccess(thread, 3000, "ImeInquire while dictionary mutex is held");
+    const TCHAR *uiClasses[] = {
+        TEXT("MZIMEUI"), TEXT("MZIMECompStr"), TEXT("MZIMECand"),
+        TEXT("MZIMEStatus"), TEXT("MZIMEGuide")
+    };
+    for (size_t i = 0; i < sizeof(uiClasses) / sizeof(uiClasses[0]); ++i) {
+        WNDCLASSEX wcx = {};
+        wcx.cbSize = sizeof(wcx);
+        if (!GetClassInfoEx((HINSTANCE)data.module, uiClasses[i], &wcx)) {
+            fprintf(stderr, "IME UI classes were not registered\n");
+            return 1;
+        }
+    }
     ReleaseMutex(mutex);
 
     HANDLE threads[2];

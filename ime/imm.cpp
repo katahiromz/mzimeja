@@ -17,6 +17,8 @@ BOOL WINAPI ImeInquire(LPIMEINFO lpIMEInfo, TCHAR *lpszClassName,
                     lpIMEInfo, lpszClassName, dwSystemInfoFlags);
 
     TheIME.RecordSystemInfoFlags(dwSystemInfoFlags);
+    if (!TheIME.EnsureClassesRegistered())
+        FOOTMARK_RETURN_INT(FALSE);
 
     lpIMEInfo->dwPrivateDataSize = sizeof(UIEXTRA);
     lpIMEInfo->fdwProperty =

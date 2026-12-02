@@ -59,6 +59,7 @@ MzIme::MzIme()
     m_hInst = NULL;
     m_hMyKL = NULL;
     m_bWinLogOn = FALSE;
+    m_classesRegistered = FALSE;
     m_initialized = FALSE;
 
     m_lpCurTransKey = NULL;
@@ -99,9 +100,22 @@ BOOL MzIme::EnsureInitialized()
     return initialized;
 }
 
+BOOL MzIme::EnsureClassesRegistered()
+{
+    ::EnterCriticalSection(&m_initLock);
+    if (!m_classesRegistered) {
+        m_classesRegistered = RegisterClasses(m_hInst);
+        if (!m_classesRegistered)
+            UnregisterClasses();
+    }
+    BOOL registered = m_classesRegistered;
+    ::LeaveCriticalSection(&m_initLock);
+    return registered;
+}
+
 void MzIme::Detach()
 {
-    if (m_initialized)
+    if (m_initialized || m_classesRegistered)
         Uninit();
     ::DeleteCriticalSection(&m_initLock);
 }
@@ -185,14 +199,20 @@ BOOL MzIme::Init(HINSTANCE hInstance)
     // Load atoms
     LoadAtoms();
 
-    // register window classes for IME
-    return RegisterClasses(m_hInst);
+    // Register the window classes if ImeInquire did not already do so.
+    if (!m_classesRegistered) {
+        m_classesRegistered = RegisterClasses(m_hInst);
+        if (!m_classesRegistered)
+            return FALSE;
+    }
+    return TRUE;
 } // MzIme::Init
 
 // mzimejaを逆初期化。
 VOID MzIme::Uninit(VOID)
 {
     UnregisterClasses();
+    m_classesRegistered = FALSE;
     UnloadDict();
     UnloadAtoms();
 }
@@ -521,6 +541,7 @@ void MzIme::UnregisterClasses()
     ::UnregisterClass(szCandClassName, m_hInst);
     ::UnregisterClass(szStatusClassName, m_hInst);
     ::UnregisterClass(szGuideClassName, m_hInst);
+    m_classesRegistered = FALSE;
 }
 
 // ビットマップをリソースから読み込む。
