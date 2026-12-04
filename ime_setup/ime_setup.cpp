@@ -13,7 +13,6 @@
 #include <cstring>    // for wcsrchr
 #include <algorithm>  // for std::max
 #include <strsafe.h>
-#include "Wow64.h"
 #include "resource.h"
 
 HINSTANCE g_hInstance;
@@ -102,10 +101,18 @@ LPWSTR GetReadMePathName(LPWSTR pszPath) {
 //////////////////////////////////////////////////////////////////////////////
 // registry
 
+static REGSAM GetRegistryView(VOID) {
+#ifdef _WIN64
+    return KEY_WOW64_64KEY;
+#else
+    return KEY_WOW64_32KEY;
+#endif
+}
+
 LONG OpenRegKey(HKEY hKey, LPCWSTR pszSubKey, BOOL bWrite, HKEY *phSubKey) {
     LONG result;
     REGSAM sam = (bWrite ? KEY_ALL_ACCESS : KEY_READ);
-    result = ::RegOpenKeyExW(hKey, pszSubKey, 0, sam | KEY_WOW64_64KEY, phSubKey);
+    result = ::RegOpenKeyExW(hKey, pszSubKey, 0, sam | GetRegistryView(), phSubKey);
     if (result != ERROR_SUCCESS) {
         result = ::RegOpenKeyExW(hKey, pszSubKey, 0, sam, phSubKey);
     }
@@ -117,7 +124,7 @@ LONG CreateRegKey(HKEY hKey, LPCWSTR pszSubKey, HKEY *phSubKey) {
     DWORD dwDisposition;
     const REGSAM sam = KEY_WRITE;
     result = ::RegCreateKeyExW(hKey, pszSubKey, 0, NULL, 0, sam |
-                               KEY_WOW64_64KEY, NULL, phSubKey, &dwDisposition);
+                               GetRegistryView(), NULL, phSubKey, &dwDisposition);
     if (result != ERROR_SUCCESS) {
         result = ::RegCreateKeyExW(hKey, pszSubKey, 0, NULL, 0, sam, NULL,
                                    phSubKey, &dwDisposition);
@@ -458,7 +465,7 @@ INT DoUnsetRegistry1(VOID) {
             StringCchPrintfW(szName, _countof(szName), L"%u", i + 1);
 
             WCHAR szKL[32];
-            StringCchPrintfW(szKL, _countof(szKL), L"%08X", ahKLs[i]);
+            StringCchPrintfW(szKL, _countof(szKL), L"%08X", HandleToUlong(ahKLs[i]));
             DWORD cbKL = (lstrlenW(szKL) + 1) * sizeof(WCHAR);
 
             error = RegSetValueExW(hKey, szName, 0, REG_SZ, (PBYTE)szKL, cbKL);
@@ -542,17 +549,6 @@ INT DoInstall(VOID) {
         return 2;
     }
 
-    HINSTANCE hInputDll = LoadLibraryEx(TEXT("input.dll"), NULL, LOAD_LIBRARY_AS_DATAFILE);
-    if (hInputDll)
-    {
-        FreeLibrary(hInputDll);
-        ShellExecuteW(NULL, NULL, L"control.exe", L"input.dll", NULL, SW_SHOWNORMAL);
-    }
-    else
-    {
-        ShellExecuteW(NULL, NULL, L"rundll32.exe", L"shell32.dll,Control_RunDLL intl.cpl,,5", NULL, SW_SHOWNORMAL);
-    }
-
     return 0;
 } // DoInstall
 
@@ -564,6 +560,11 @@ INT DoUninstall(VOID) {
 } // DoUninstall
 
 //////////////////////////////////////////////////////////////////////////////
+
+INT Execute(LPCWSTR file, LPCWSTR params);
+
+INT DoInstallAll(VOID);
+INT DoUninstallAll(VOID);
 
 extern "C"
 INT_PTR CALLBACK
@@ -602,9 +603,16 @@ INT DoMain2(HINSTANCE hInstance, INT argc, LPWSTR *wargv)
     switch (argc) {
     case 2:
         if (lstrcmpiW(wargv[1], L"/i") == 0) {
-            return DoInstall();
+            return DoInstallAll();
         }
         if (lstrcmpiW(wargv[1], L"/u") == 0) {
+            return DoUninstallAll();
+        }
+        // Internal commands used by the x64 setup for the WoW64 registration.
+        if (lstrcmpiW(wargv[1], L"/i-wow64") == 0) {
+            return DoInstall();
+        }
+        if (lstrcmpiW(wargv[1], L"/u-wow64") == 0) {
             return DoUninstall();
         }
         break;
@@ -612,7 +620,7 @@ INT DoMain2(HINSTANCE hInstance, INT argc, LPWSTR *wargv)
         ret = (INT)::DialogBoxW(hInstance, MAKEINTRESOURCEW(1), NULL, DialogProc);
         switch (ret) {
         case rad1:
-            if (DoInstall() == 0) {
+            if (DoInstallAll() == 0) {
                 LoadString(hInstance, IDS_SETUPOK, szText, _countof(szText));
                 MessageBox(NULL, szText, TEXT("MZ-IME"), MB_ICONINFORMATION);
             } else {
@@ -621,7 +629,7 @@ INT DoMain2(HINSTANCE hInstance, INT argc, LPWSTR *wargv)
             }
             break;
         case rad2:
-            if (DoUninstall() == 0) {
+            if (DoUninstallAll() == 0) {
                 LoadString(hInstance, IDS_SETUPOK, szText, _countof(szText));
                 MessageBox(NULL, szText, TEXT("MZ-IME"), MB_ICONINFORMATION);
             } else {
@@ -651,6 +659,64 @@ INT Execute(LPCWSTR file, LPCWSTR params) {
     GetExitCodeProcess(exec.hProcess, &exit_code);
     CloseHandle(exec.hProcess);
     return exit_code;
+}
+
+INT ExecuteWow64Setup(LPCWSTR params) {
+#ifdef _WIN64
+    WCHAR path[MAX_PATH];
+    if (!GetModuleFileNameW(NULL, path, _countof(path)))
+        return -1;
+    PathRemoveFileSpecW(path);
+    PathAppendW(path, L"ime_setup32.exe");
+    if (!PathFileExistsW(path)) {
+        MessageBoxW(NULL, DoLoadString(IDS_SETUPFAIL), NULL, MB_ICONERROR);
+        return -1;
+    }
+    return Execute(path, params);
+#else
+    (void)params;
+    return 0;
+#endif
+}
+
+VOID OpenInputControlPanel(VOID) {
+    HINSTANCE hInputDll = LoadLibraryEx(TEXT("input.dll"), NULL, LOAD_LIBRARY_AS_DATAFILE);
+    if (hInputDll)
+    {
+        FreeLibrary(hInputDll);
+        ShellExecuteW(NULL, NULL, L"control.exe", L"input.dll", NULL, SW_SHOWNORMAL);
+    }
+    else
+    {
+        ShellExecuteW(NULL, NULL, L"rundll32.exe", L"shell32.dll,Control_RunDLL intl.cpl,,5", NULL, SW_SHOWNORMAL);
+    }
+}
+
+INT DoInstallAll(VOID) {
+#ifdef _WIN64
+    INT result = DoInstall();
+    if (result)
+        return result;
+    result = ExecuteWow64Setup(L"/i-wow64");
+    if (result)
+        return result;
+    OpenInputControlPanel();
+    return 0;
+#else
+    INT result = DoInstall();
+    if (!result)
+        OpenInputControlPanel();
+    return result;
+#endif
+}
+
+INT DoUninstallAll(VOID) {
+#ifdef _WIN64
+    INT result = ExecuteWow64Setup(L"/u-wow64");
+    if (result)
+        return result;
+#endif
+    return DoUninstall();
 }
 
 INT DoMain(HINSTANCE hInstance, INT argc, LPWSTR *wargv)
@@ -702,17 +768,7 @@ wWinMain(
         LPWSTR lpCmdLine,
         INT nCmdShow)
 {
-    // Wow64リダイレクションを無効化する。
-    PVOID OldValue;
-    BOOL bRedirected = DisableWow64FsRedirection(&OldValue);
-
-    // メイン処理。
-    INT ret = DoMain(hInstance, __argc, __wargv);
-
-    // Wow64リダイレクションを元に戻す。
-    if (bRedirected) RevertWow64FsRedirection(OldValue);
-
-    return ret;
+    return DoMain(hInstance, __argc, __wargv);
 } // wWinMain
 
 //////////////////////////////////////////////////////////////////////////////

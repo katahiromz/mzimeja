@@ -205,7 +205,7 @@ HWND GetCandPosHintFromComp(UIEXTRA *lpUIExtra, InputContext *lpIMC,
         }
 
         DWORD cch = dwCompStyle
-            ? (DWORD)::GetWindowLongPtr(hCompWnd, FIGWL_COMPSTARTNUM)
+            ? (DWORD)::GetWindowLongW(hCompWnd, FIGWL_COMPSTARTNUM)
             : (DWORD)str.size();
         DPRINTA("ich: %d, cch: %d, dwClauseIndex: %d\n", ich, cch, dwClauseIndex);
 
@@ -365,8 +365,8 @@ void CompWnd_Move(UIEXTRA *lpUIExtra, InputContext *lpIMC)
                         siz.cy += UNDERLINE_HEIGHT;
                         lpUIExtra->rcComp[i].right = siz.cx;
                         lpUIExtra->rcComp[i].bottom = siz.cy;
-                        ::SetWindowLongPtr(hwnd, FIGWL_COMPSTARTSTR, LONG(pch - psz));
-                        ::SetWindowLongPtr(hwnd, FIGWL_COMPSTARTNUM, num);
+                        ::SetWindowLongW(hwnd, FIGWL_COMPSTARTSTR, LONG(pch - psz));
+                        ::SetWindowLongW(hwnd, FIGWL_COMPSTARTNUM, LONG(num));
                         DPRINTA("%d, %d, %d, %d\n", curx, cury, siz.cy, siz.cx);
                         ::MoveWindow(hwnd, curx, cury, siz.cx, siz.cy, TRUE);
                         ::ShowWindow(hwnd, SW_SHOWNOACTIVATE);
@@ -379,8 +379,8 @@ void CompWnd_Move(UIEXTRA *lpUIExtra, InputContext *lpIMC)
                         }
                     } else {
                         ::SetRectEmpty(&lpUIExtra->rcComp[i]);
-                        ::SetWindowLongPtr(hwnd, FIGWL_COMPSTARTSTR, 0);
-                        ::SetWindowLongPtr(hwnd, FIGWL_COMPSTARTNUM, 0);
+                        ::SetWindowLongW(hwnd, FIGWL_COMPSTARTSTR, 0);
+                        ::SetWindowLongW(hwnd, FIGWL_COMPSTARTNUM, 0);
                         ::ShowWindow(hwnd, SW_HIDE);
                     }
                     InvalidateRectWrap(hwnd, NULL, FALSE, __FILE__, __LINE__);
@@ -417,8 +417,8 @@ void CompWnd_Move(UIEXTRA *lpUIExtra, InputContext *lpIMC)
                         siz.cx += CARET_WIDTH;
                         lpUIExtra->rcComp[i].right = siz.cy;
                         lpUIExtra->rcComp[i].bottom = siz.cx;
-                        ::SetWindowLongPtr(hwnd, FIGWL_COMPSTARTSTR, LONG(pch - psz));
-                        ::SetWindowLongPtr(hwnd, FIGWL_COMPSTARTNUM, num);
+                        ::SetWindowLongW(hwnd, FIGWL_COMPSTARTSTR, LONG(pch - psz));
+                        ::SetWindowLongW(hwnd, FIGWL_COMPSTARTNUM, LONG(num));
                         DPRINTA("%d, %d, %d, %d\n", curx, cury, siz.cy, siz.cx);
                         ::MoveWindow(hwnd, curx, cury, siz.cy, siz.cx, TRUE);
                         ::ShowWindow(hwnd, SW_SHOWNOACTIVATE);
@@ -431,8 +431,8 @@ void CompWnd_Move(UIEXTRA *lpUIExtra, InputContext *lpIMC)
                         }
                     } else {
                         ::SetRectEmpty(&lpUIExtra->rcComp[i]);
-                        ::SetWindowLongPtr(hwnd, FIGWL_COMPSTARTSTR, 0);
-                        ::SetWindowLongPtr(hwnd, FIGWL_COMPSTARTNUM, 0);
+                        ::SetWindowLongW(hwnd, FIGWL_COMPSTARTSTR, 0);
+                        ::SetWindowLongW(hwnd, FIGWL_COMPSTARTNUM, 0);
                         ::ShowWindow(hwnd, SW_HIDE);
                     }
                     InvalidateRectWrap(hwnd, NULL, FALSE, __FILE__, __LINE__);
@@ -450,8 +450,8 @@ void CompWnd_Move(UIEXTRA *lpUIExtra, InputContext *lpIMC)
     } else { // style is CFS_DEFAULT
         HWND hwndDef = lpUIExtra->hwndDefComp;
         if (::IsWindow(hwndDef)) {
-            ::SetWindowLongPtr(hwndDef, FIGWL_COMPSTARTSTR, 0);
-            ::SetWindowLongPtr(hwndDef, FIGWL_COMPSTARTNUM, 0);
+            ::SetWindowLongW(hwndDef, FIGWL_COMPSTARTSTR, 0);
+            ::SetWindowLongW(hwndDef, FIGWL_COMPSTARTNUM, 0);
 
             // hide all non-default comp windows
             for (int i = 0; i < MAXCOMPWND; i++) {
@@ -654,11 +654,11 @@ void CompWnd_Draw(HWND hCompWnd, HDC hDC, InputContext *lpIMC, CompStr *lpCompSt
     // さらにヘルパー関数を用いて描画する。
     // 分割表示用ウィンドウは表示文字数(FIGWL_COMPSTARTNUM)が設定されている。
     // 既定のウィンドウは 0 なので、IMC のスタイルではなくウィンドウ自身の状態で判断する。
-    DWORD cch = (DWORD)::GetWindowLongPtr(hCompWnd, FIGWL_COMPSTARTNUM);
+    DWORD cch = (DWORD)::GetWindowLongW(hCompWnd, FIGWL_COMPSTARTNUM);
     if (cch) {
         ::SetBkMode(hDC, OPAQUE);
 
-        DWORD ich = (DWORD)::GetWindowLongPtr(hCompWnd, FIGWL_COMPSTARTSTR);
+        DWORD ich = (DWORD)::GetWindowLongW(hCompWnd, FIGWL_COMPSTARTSTR);
         if (ich + cch <= DWORD(::lstrlenW(pch))) {
             pch += ich;
             DrawTextOneLine(hCompWnd, hDC, pch, ich, cch, lpCompStr, fVert);
@@ -775,7 +775,7 @@ LRESULT CALLBACK CompWnd_WindowProc(HWND hWnd, UINT message, WPARAM wParam,
             (HIWORD(lParam) != WM_RBUTTONDOWN))
             return DefWindowProc(hWnd, message, wParam, lParam);
         if ((message == WM_LBUTTONUP) || (message == WM_RBUTTONUP))
-            ::SetWindowLongPtr(hWnd, FIGWL_MOUSE, 0); // 状態を元に戻す。
+            ::SetWindowLongW(hWnd, FIGWL_MOUSE, 0); // 状態を元に戻す。
         break;
 
     case WM_MOVE: // ウィンドウ移動じ。
