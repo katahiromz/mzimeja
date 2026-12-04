@@ -655,12 +655,12 @@ void DragUI(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
             rc = drc;
             rc.right -= rc.left;
             rc.bottom -= rc.top;
-            ::SetWindowLongPtr(hWnd, FIGWL_MOUSE, FIM_CAPUTURED);
+            ::SetWindowLongW(hWnd, FIGWL_MOUSE, FIM_CAPUTURED);
         }
         break;
 
     case WM_MOUSEMOVE:
-        dwT = (DWORD)::GetWindowLongPtr(hWnd, FIGWL_MOUSE);
+        dwT = (DWORD)::GetWindowLongW(hWnd, FIGWL_MOUSE);
         if (dwT & FIM_MOVED) {
             DrawUIBorder(&drc);
             GetCursorPos(&pt);
@@ -671,13 +671,13 @@ void DragUI(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
             DrawUIBorder(&drc);
         } else if (dwT & FIM_CAPUTURED) {
             DrawUIBorder(&drc);
-            ::SetWindowLongPtr(hWnd, FIGWL_MOUSE, dwT | FIM_MOVED);
+            ::SetWindowLongW(hWnd, FIGWL_MOUSE, LONG(dwT | FIM_MOVED));
         }
         break;
 
     case WM_LBUTTONUP:
     case WM_RBUTTONUP:
-        dwT = (DWORD)::GetWindowLongPtr(hWnd, FIGWL_MOUSE);
+        dwT = (DWORD)::GetWindowLongW(hWnd, FIGWL_MOUSE);
 
         if (dwT & FIM_CAPUTURED) {
             ReleaseCapture();
