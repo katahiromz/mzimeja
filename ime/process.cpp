@@ -313,7 +313,7 @@ DoProcessKey(
     case VK_NEXT: // Page Down
         if (bOpen && bCompStr) {
             if (bDoAction) {
-                lpIMC->PageUp();
+                lpIMC->PageDown();
             }
         } else {
             return FALSE; // 処理しない
