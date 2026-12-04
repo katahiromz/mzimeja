@@ -105,12 +105,9 @@ INPUT_MODE NextInputMode(INPUT_MODE imode)
 void SetInputMode(HIMC hIMC, INPUT_MODE imode, BOOL bOpenClose)
 {
     HKL hKL = TheIME.m_hMyKL;
-    if (!hKL)
-        return;
-
     HWND hwndIndicator = FindWindow(INDICATOR_CLASS, NULL);
     if (imode == IMODE_DISABLED) {
-        if (hwndIndicator)
+        if (hwndIndicator && hKL)
         {
             PostMessage(hwndIndicator, INDICM_SETIMEICON, 6, (LPARAM)hKL);
             PostMessage(hwndIndicator, INDICM_SETIMETOOLTIPS, TheIME.m_atoms[5], (LPARAM)hKL);
@@ -127,7 +124,7 @@ void SetInputMode(HIMC hIMC, INPUT_MODE imode, BOOL bOpenClose)
         }
         dwConversion &= ~IME_CMODE_KATAKANA;
         dwConversion |= IME_CMODE_FULLSHAPE | IME_CMODE_JAPANESE;
-        if (hwndIndicator)
+        if (hwndIndicator && hKL)
         {
             PostMessage(hwndIndicator, INDICM_SETIMEICON, 1, (LPARAM)hKL);
             PostMessage(hwndIndicator, INDICM_SETIMETOOLTIPS, TheIME.m_atoms[0], (LPARAM)hKL);
@@ -139,7 +136,7 @@ void SetInputMode(HIMC hIMC, INPUT_MODE imode, BOOL bOpenClose)
                 DPRINTA("!ImmSetOpenStatus\n");
         }
         dwConversion |= IME_CMODE_FULLSHAPE | IME_CMODE_JAPANESE | IME_CMODE_KATAKANA;
-        if (hwndIndicator)
+        if (hwndIndicator && hKL)
         {
             PostMessage(hwndIndicator, INDICM_SETIMEICON, 2, (LPARAM)hKL);
             PostMessage(hwndIndicator, INDICM_SETIMETOOLTIPS, TheIME.m_atoms[1], (LPARAM)hKL);
@@ -152,7 +149,7 @@ void SetInputMode(HIMC hIMC, INPUT_MODE imode, BOOL bOpenClose)
         }
         dwConversion &= ~(IME_CMODE_JAPANESE | IME_CMODE_KATAKANA);
         dwConversion |= IME_CMODE_FULLSHAPE;
-        if (hwndIndicator)
+        if (hwndIndicator && hKL)
         {
             PostMessage(hwndIndicator, INDICM_SETIMEICON, 3, (LPARAM)hKL);
             PostMessage(hwndIndicator, INDICM_SETIMETOOLTIPS, TheIME.m_atoms[2], (LPARAM)hKL);
@@ -165,7 +162,7 @@ void SetInputMode(HIMC hIMC, INPUT_MODE imode, BOOL bOpenClose)
         }
         dwConversion &= ~IME_CMODE_FULLSHAPE;
         dwConversion |= IME_CMODE_JAPANESE | IME_CMODE_KATAKANA;
-        if (hwndIndicator)
+        if (hwndIndicator && hKL)
         {
             PostMessage(hwndIndicator, INDICM_SETIMEICON, 4, (LPARAM)hKL);
             PostMessage(hwndIndicator, INDICM_SETIMETOOLTIPS, TheIME.m_atoms[3], (LPARAM)hKL);
@@ -177,7 +174,7 @@ void SetInputMode(HIMC hIMC, INPUT_MODE imode, BOOL bOpenClose)
                 DPRINTA("!ImmSetOpenStatus\n");
         }
         dwConversion &= ~(IME_CMODE_FULLSHAPE | IME_CMODE_JAPANESE | IME_CMODE_KATAKANA);
-        if (hwndIndicator)
+        if (hwndIndicator && hKL)
         {
             PostMessage(hwndIndicator, INDICM_SETIMEICON, 5, (LPARAM)hKL);
             PostMessage(hwndIndicator, INDICM_SETIMETOOLTIPS, TheIME.m_atoms[4], (LPARAM)hKL);

@@ -358,10 +358,28 @@ BOOL MzIme::RegisterClasses(HINSTANCE hInstance)
 // キーボードレイアウトリストから自分のHKLを取得する。
 HKL MzIme::GetHKL(VOID)
 {
+    TCHAR szFile[MAX_PATH];
+    HKL hCurrentKL = ::GetKeyboardLayout(0);
+    if (hCurrentKL) {
+        szFile[0] = TEXT('\0');
+        if (::ImmGetIMEFileName(hCurrentKL, szFile, _countof(szFile))) {
+            LPCTSTR pszFileName = szFile;
+            for (LPCTSTR pch = szFile; *pch; ++pch) {
+                if (*pch == TEXT('\\') || *pch == TEXT('/'))
+                    pszFileName = pch + 1;
+            }
+            if (::lstrcmpi(pszFileName, szImeFileName) == 0)
+                return hCurrentKL;
+        }
+    }
+
     HKL hKL = NULL;
 
     // get list size and allocate buffer for list
     DWORD dwCount = ::GetKeyboardLayoutList(0, NULL);
+    if (dwCount == 0)
+        return NULL;
+
     HKL* pHKLs = (HKL*)new(std::nothrow) HKL[dwCount];
     if (pHKLs  == NULL) {
         ASSERT(0);
@@ -372,12 +390,17 @@ HKL MzIme::GetHKL(VOID)
     ::GetKeyboardLayoutList(dwCount, pHKLs);
 
     // find hKL from the list
-    TCHAR szFile[32];
     for (DWORD dwi = 0; dwi < dwCount; dwi++) {
         HKL hKLTemp = pHKLs[dwi];
+        szFile[0] = TEXT('\0');
         ::ImmGetIMEFileName(hKLTemp, szFile, _countof(szFile));
 
-        if (::lstrcmp(szFile, szImeFileName) == 0) { // IMEファイル名が一致した？
+        LPCTSTR pszFileName = szFile;
+        for (LPCTSTR pch = szFile; *pch; ++pch) {
+            if (*pch == TEXT('\\') || *pch == TEXT('/'))
+                pszFileName = pch + 1;
+        }
+        if (::lstrcmpi(pszFileName, szImeFileName) == 0) { // IMEファイル名が一致した？
             hKL = hKLTemp;
             break;
         }
