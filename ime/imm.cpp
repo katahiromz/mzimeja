@@ -299,7 +299,6 @@ BOOL WINAPI ImeSelect(HIMC hIMC, BOOL fSelect)
     if (fSelect && !TheIME.EnsureInitialized())
         FOOTMARK_RETURN_INT(FALSE);
 
-    if (fSelect) TheIME.UpdateIndicIcon(hIMC);
     if (hIMC != NULL) {
         InputContext *lpIMC = TheIME.LockIMC(hIMC);
         if (lpIMC) {
@@ -309,6 +308,10 @@ BOOL WINAPI ImeSelect(HIMC hIMC, BOOL fSelect)
             TheIME.UnlockIMC(hIMC);
         }
     }
+
+    if (fSelect)
+        TheIME.UpdateIndicIcon(hIMC);
+
     FOOTMARK_RETURN_INT(TRUE);
 }
 

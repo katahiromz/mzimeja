@@ -521,7 +521,8 @@ INT DoInstall(VOID) {
     WCHAR szPath[MAX_PATH];
     ::GetSystemDirectoryW(szPath, MAX_PATH);
     StringCchCatW(szPath, _countof(szPath), L"\\mzimeja.ime");
-    if (!ImmInstallIME(szPath, DoLoadString(IDS_IMELAYOUTTEXT))) {
+    HKL hImeKL = ImmInstallIME(szPath, DoLoadString(IDS_IMELAYOUTTEXT));
+    if (!hImeKL) {
         // failure
         WCHAR szMsg[128];
         DWORD dwError = ::GetLastError();
@@ -529,6 +530,11 @@ INT DoInstall(VOID) {
         ::MessageBoxW(NULL, szMsg, NULL, MB_ICONERROR);
         return 3;
     }
+
+    // Boardcast WM_INPUTLANGCHANGEREQUEST message
+    DWORD recipients = BSM_APPLICATIONS;
+    BroadcastSystemMessage(BSF_POSTMESSAGE | BSF_IGNORECURRENTTASK, &recipients,
+                           WM_INPUTLANGCHANGEREQUEST, 0, (LPARAM)hImeKL);
 
     if (0 != DoSetRegistry1()) {
         // failure
