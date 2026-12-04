@@ -142,15 +142,18 @@ static void StatusWnd_Draw(HWND hWnd, HDC hDC, INT nPushed)
     // IMEのOn/Offをビットマップで描画する。
     if (lpIMC) {
         if (lpIMC->IsOpen()) {
+            // IME ONを表示。
             ::BitBlt(hdcMem2, rc.left + CX_BTNEDGE, rc.top + CY_BTNEDGE,
                      CX_BUTTON, CY_BUTTON,
                      hdcMem1, 0, 7 * CY_BUTTON, SRCCOPY);
         } else {
+            // IME OFFを表示。
             ::BitBlt(hdcMem2, rc.left + CX_BTNEDGE, rc.top + CY_BTNEDGE,
                      CX_BUTTON, CY_BUTTON,
                      hdcMem1, 0, 8 * CY_BUTTON, SRCCOPY);
         }
     } else {
+        // 黒バッテンを表示。
         ::BitBlt(hdcMem2, rc.left + CX_BTNEDGE, rc.top + CY_BTNEDGE,
                  CX_BUTTON, CY_BUTTON,
                  hdcMem1, 0, 9 * CY_BUTTON, SRCCOPY);
@@ -163,35 +166,42 @@ static void StatusWnd_Draw(HWND hWnd, HDC hDC, INT nPushed)
             if (lpIMC->Conversion() & IME_CMODE_FULLSHAPE) { // 全角か？
                 if (lpIMC->Conversion() & IME_CMODE_JAPANESE) { // 日本語入力か？
                     if (lpIMC->Conversion() & IME_CMODE_KATAKANA) { // カタカナか？
+                        // 「ア」を表示。
                         ::BitBlt(hdcMem2, rc.left + CX_BTNEDGE, rc.top + CY_BTNEDGE,
                                  CX_BUTTON, CY_BUTTON,
                                  hdcMem1, 0, 1 * CY_BUTTON, SRCCOPY);
                     } else { // ひらがなか？
+                        // 「あ」を表示。
                         ::BitBlt(hdcMem2, rc.left + CX_BTNEDGE, rc.top + CY_BTNEDGE,
                                  CX_BUTTON, CY_BUTTON,
                                  hdcMem1, 0, 0 * CY_BUTTON, SRCCOPY);
                     }
                 } else { // 全角英数入力か？
+                    // 「Ａ」を表示。
                     ::BitBlt(hdcMem2, rc.left + CX_BTNEDGE, rc.top + CY_BTNEDGE,
                              CX_BUTTON, CY_BUTTON,
                              hdcMem1, 0, 2 * CY_BUTTON, SRCCOPY);
                 }
             } else { // 半角入力か？
                 if (lpIMC->Conversion() & IME_CMODE_JAPANESE) { // 半角カナか？
+                    // 「 ｱ」を表示。
                     ::BitBlt(hdcMem2, rc.left + CX_BTNEDGE, rc.top + CY_BTNEDGE,
                              CX_BUTTON, CY_BUTTON,
                              hdcMem1, 0, 3 * CY_BUTTON, SRCCOPY);
                 } else { // 半角英数か？
+                    // 「 A」を表示。
                     ::BitBlt(hdcMem2, rc.left + CX_BTNEDGE, rc.top + CY_BTNEDGE,
                              CX_BUTTON, CY_BUTTON,
                              hdcMem1, 0, 4 * CY_BUTTON, SRCCOPY);
                 }
             }
         } else { // 閉じられているか？
+            // 「 A」を表示。
             ::BitBlt(hdcMem2, rc.left + CX_BTNEDGE, rc.top + CY_BTNEDGE, CX_BUTTON, CY_BUTTON,
                      hdcMem1, 0, 4 * CY_BUTTON, SRCCOPY);
         }
     } else { // 入力コンテキストがない。
+        // 黒バッテンを表示。
         ::BitBlt(hdcMem2, rc.left + CX_BTNEDGE, rc.top + CY_BTNEDGE, CX_BUTTON, CY_BUTTON,
                  hdcMem1, 0, 9 * CY_BUTTON, SRCCOPY);
     }
@@ -200,14 +210,17 @@ static void StatusWnd_Draw(HWND hWnd, HDC hDC, INT nPushed)
     rc.left += CX_BUTTON + CX_BTNEDGE * 2;
     if (lpIMC) { // 入力コンテキストが有効か？
         if (lpIMC->Conversion() & IME_CMODE_ROMAN) { // ローマ字入力か？
+            // 「ローマON」を表示。
             ::BitBlt(hdcMem2, rc.left + CX_BTNEDGE, rc.top + CY_BTNEDGE, CX_BUTTON, CY_BUTTON,
                      hdcMem1, 0, 5 * CY_BUTTON, SRCCOPY);
         } else {
+            // 「ローマOFF」を表示。
             ::BitBlt(hdcMem2, rc.left + CX_BTNEDGE, rc.top + CY_BTNEDGE,
                      CX_BUTTON, CY_BUTTON,
                      hdcMem1, 0, 6 * CY_BUTTON, SRCCOPY);
         }
     } else { // 入力コンテキストが無効か？
+        // 黒バッテンを表示。
         ::BitBlt(hdcMem2, rc.left + CX_BTNEDGE, rc.top + CY_BTNEDGE, CX_BUTTON, CY_BUTTON,
                  hdcMem1, 0, 9 * CY_BUTTON, SRCCOPY);
     }
