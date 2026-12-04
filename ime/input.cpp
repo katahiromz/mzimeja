@@ -104,7 +104,10 @@ INPUT_MODE NextInputMode(INPUT_MODE imode)
 // 入力モードを設定。
 void SetInputMode(HIMC hIMC, INPUT_MODE imode, BOOL bOpenClose)
 {
-    HKL hKL = GetKeyboardLayout(0);
+    HKL hKL = TheIME.m_hMyKL;
+    if (!hKL)
+        return;
+
     HWND hwndIndicator = FindWindow(INDICATOR_CLASS, NULL);
     if (imode == IMODE_DISABLED) {
         if (hwndIndicator)

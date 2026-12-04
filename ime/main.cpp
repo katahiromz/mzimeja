@@ -503,7 +503,7 @@ BOOL MzIme::DoCommand(HIMC hIMC, DWORD dwCommand)
         }
         break;
     case IDM_IME_PROPERTY:
-        ImeConfigure(GetKeyboardLayout(0), NULL, IME_CONFIG_GENERAL, NULL);
+        ImeConfigure(TheIME.m_hMyKL, NULL, IME_CONFIG_GENERAL, NULL);
         break;
     default:
         return FALSE;
