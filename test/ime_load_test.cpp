@@ -31,12 +31,22 @@ static bool TestImeMenu(HMODULE module)
                            items, sizeof(items[0]));
     IMEMENUITEMINFO sentinel;
     memset(&sentinel, 0xA5, sizeof(sentinel));
+    BOOL selected = notify(context, NI_IMEMENUSELECTED, IDM_CANCEL, 0);
+    BOOL unknown = notify(context, NI_IMEMENUSELECTED, 0xFFFF, 0);
     bool ok = total > 1 && copied == 1 &&
               items[0].cbSize == sizeof(items[0]) &&
               items[0].dwItemData == 0 &&
               memcmp(&items[1], &sentinel, sizeof(sentinel)) == 0 &&
-              notify(context, NI_IMEMENUSELECTED, IDM_CANCEL, 0) &&
-              !notify(context, NI_IMEMENUSELECTED, 0xFFFF, 0);
+              selected && !unknown;
+    if (!ok) {
+        DWORD conversion = 0, sentence = 0;
+        BOOL conversionOk = ImmGetConversionStatus(context, &conversion, &sentence);
+        fprintf(stderr, "IME menu test: total=%lu copied=%lu cbSize=%lu data=%llu sentinel=%d selected=%d unknown=%d conversion=%d\n",
+                total, copied, items[0].cbSize,
+                (unsigned long long)items[0].dwItemData,
+                memcmp(&items[1], &sentinel, sizeof(sentinel)),
+                selected, unknown, conversionOk);
+    }
     ImmDestroyContext(context);
     if (!ok)
         fprintf(stderr, "IME menu buffer or selection test failed\n");
