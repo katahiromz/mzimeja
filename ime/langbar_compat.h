@@ -15,6 +15,8 @@
 #endif
 
 #ifndef __ITfLangBarItemButton_INTERFACE_DEFINED__
+struct ITfMenu;
+
 typedef enum TfLBIClick {
     TF_LBI_CLK_RIGHT = 1,
     TF_LBI_CLK_LEFT = 2

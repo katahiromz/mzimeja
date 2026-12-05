@@ -1,6 +1,7 @@
 #include <windows.h>
 #include <msctf.h>
 #include <oleauto.h>
+#include <olectl.h>
 #include <strsafe.h>
 #include <new>
 #include "langbar_compat.h"
@@ -380,7 +381,7 @@ HRESULT RegisterTextService() {
                                                GUID_MZimeLangBarProfile,
                                                L"MZ-IME language bar shell",
                                                static_cast<ULONG>(lstrlenW(L"MZ-IME language bar shell")),
-                                               module, 0);
+                                               module, length, 0);
         if (hr == TF_E_ALREADY_EXISTS)
             hr = S_OK;
     }
