@@ -141,30 +141,34 @@ LPCTSTR DoLoadString(INT nID) {
     return s_szBuf[0] ? s_szBuf : L"Internal Error";
 }
 
-INT DoCopyFiles(VOID) {
+BOOL CopyImeFile(LPWSTR (*getSource)(LPWSTR), LPWSTR (*getDestination)(LPWSTR),
+                 LPCWSTR sourceName) {
     WCHAR szPathSrc[MAX_PATH], szPathDest[MAX_PATH];
+    LPWSTR source = getSource(szPathSrc);
+    getDestination(szPathDest);
+    DWORD error = ERROR_FILE_NOT_FOUND;
+    if (source) {
+        if (CopyFileW(source, szPathDest, FALSE))
+            return TRUE;
+        error = GetLastError();
+    }
 
-    //////////////////////////////////////////////////////////
-    // {app}\mzimeja.ime --> C:\Windows\system32\mzimeja.ime
+    WCHAR szMsg[2 * MAX_PATH + 256];
+    StringCchPrintfW(szMsg, _countof(szMsg), DoLoadString(IDS_FAILCOPYFILE),
+                     source ? source : sourceName, szPathDest, error);
+    MessageBoxW(NULL, szMsg, NULL, MB_ICONERROR);
+    return FALSE;
+}
 
+INT DoCopyFiles(VOID) {
 #ifdef _WIN64
-    GetSrcImePathName64(szPathSrc);
-#else
-    GetSrcImePathName32(szPathSrc);
-#endif
-    GetSystemImePathName(szPathDest);
-    BOOL b1 = CopyFile(szPathSrc, szPathDest, FALSE);
-    if (!b1) {
+    if (!CopyImeFile(GetSrcImePathName64, GetSystemImePathName, L"x64\\mzimeja.ime"))
         return 2;
-    }
-
-#ifdef _WIN64
-    GetSrcImePathName32(szPathSrc);
-    GetSystemImePathNameWow64(szPathDest);
-    BOOL b2 = CopyFile(szPathSrc, szPathDest, FALSE);
-    if (!b2) {
+    if (!CopyImeFile(GetSrcImePathName32, GetSystemImePathNameWow64, L"x86\\mzimeja.ime"))
         return 3;
-    }
+#else
+    if (!CopyImeFile(GetSrcImePathName32, GetSystemImePathName, L"x86\\mzimeja.ime"))
+        return 2;
 #endif
 
     return 0;
@@ -510,7 +514,7 @@ INT DoUnsetRegistry2(VOID) {
 
 //////////////////////////////////////////////////////////////////////////////
 
-INT DoInstall(VOID) {
+INT DoInstall(BOOL copyFiles) {
     if (0 != DoSetRegistry2(HKEY_LOCAL_MACHINE) ||
         0 != DoSetRegistry2(HKEY_CURRENT_USER))
     {
@@ -519,9 +523,7 @@ INT DoInstall(VOID) {
         return 2;
     }
 
-    if (0 != DoCopyFiles()) {
-        // failure
-        ::MessageBoxW(NULL, DoLoadString(IDS_FAILCOPYFILE), NULL, MB_ICONERROR);
+    if (copyFiles && 0 != DoCopyFiles()) {
         return 1;
     }
 
@@ -609,12 +611,15 @@ INT DoMain2(HINSTANCE hInstance, INT argc, LPWSTR *wargv)
             return DoUninstallAll();
         }
         // Internal commands used by the x64 setup for the WoW64 registration.
+#ifndef _WIN64
         if (lstrcmpiW(wargv[1], L"/i-wow64") == 0) {
-            return DoInstall();
+            // The x64 setup already copied both IME files before registration.
+            return DoInstall(FALSE);
         }
         if (lstrcmpiW(wargv[1], L"/u-wow64") == 0) {
             return DoUninstall();
         }
+#endif
         break;
     default:
         ret = (INT)::DialogBoxW(hInstance, MAKEINTRESOURCEW(1), NULL, DialogProc);
@@ -694,7 +699,7 @@ VOID OpenInputControlPanel(VOID) {
 
 INT DoInstallAll(VOID) {
 #ifdef _WIN64
-    INT result = DoInstall();
+    INT result = DoInstall(TRUE);
     if (result)
         return result;
     result = ExecuteWow64Setup(L"/i-wow64");
@@ -703,7 +708,7 @@ INT DoInstallAll(VOID) {
     OpenInputControlPanel();
     return 0;
 #else
-    INT result = DoInstall();
+    INT result = DoInstall(TRUE);
     if (!result)
         OpenInputControlPanel();
     return result;
