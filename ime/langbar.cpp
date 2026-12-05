@@ -155,7 +155,7 @@ private:
 
 class TextService final : public ITfTextInputProcessor {
 public:
-    TextService() : m_refCount(1), m_item(NULL), m_itemManager(NULL), m_msctf(NULL) {
+    TextService() : m_refCount(1), m_item(NULL), m_itemManager(NULL) {
         InterlockedIncrement(&g_objectCount);
     }
 
@@ -189,35 +189,21 @@ public:
         return count;
     }
 
-    STDMETHODIMP Activate(ITfThreadMgr *, TfClientId) override {
+    STDMETHODIMP Activate(ITfThreadMgr *threadManager, TfClientId) override {
+        if (!threadManager)
+            return E_INVALIDARG;
         if (m_itemManager)
             return S_OK;
 
-        m_msctf = LoadLibraryW(L"msctf.dll");
-        if (!m_msctf)
-            return HRESULT_FROM_WIN32(GetLastError());
-        typedef HRESULT (WINAPI *CreateLangBarItemMgrProc)(ITfLangBarItemMgr **);
-        CreateLangBarItemMgrProc createManager =
-            reinterpret_cast<CreateLangBarItemMgrProc>(
-                GetProcAddress(m_msctf, "TF_CreateLangBarItemMgr"));
-        if (!createManager) {
-            FreeLibrary(m_msctf);
-            m_msctf = NULL;
-            return HRESULT_FROM_WIN32(ERROR_PROC_NOT_FOUND);
-        }
-        HRESULT hr = createManager(&m_itemManager);
-        if (FAILED(hr)) {
-            FreeLibrary(m_msctf);
-            m_msctf = NULL;
+        HRESULT hr = threadManager->QueryInterface(IID_ITfLangBarItemMgr,
+                                                    reinterpret_cast<void **>(&m_itemManager));
+        if (FAILED(hr))
             return hr;
-        }
 
         m_item = new (std::nothrow) LangBarItem();
         if (!m_item) {
             m_itemManager->Release();
             m_itemManager = NULL;
-            FreeLibrary(m_msctf);
-            m_msctf = NULL;
             return E_OUTOFMEMORY;
         }
 
@@ -227,8 +213,6 @@ public:
             m_item = NULL;
             m_itemManager->Release();
             m_itemManager = NULL;
-            FreeLibrary(m_msctf);
-            m_msctf = NULL;
         }
         return hr;
     }
@@ -245,10 +229,6 @@ public:
             m_itemManager->Release();
             m_itemManager = NULL;
         }
-        if (m_msctf) {
-            FreeLibrary(m_msctf);
-            m_msctf = NULL;
-        }
         return hr;
     }
 
@@ -256,7 +236,6 @@ private:
     LONG m_refCount;
     LangBarItem *m_item;
     ITfLangBarItemMgr *m_itemManager;
-    HMODULE m_msctf;
 };
 
 class ClassFactory final : public IClassFactory {

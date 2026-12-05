@@ -64,6 +64,16 @@ jobs:
         & $test.FullName
         if ($LASTEXITCODE -ne 0) { throw "Candidate window test failed: $LASTEXITCODE" }
 
+    - name: Test TSF activation
+      shell: pwsh
+      run: |
+        $build = if ("${{ matrix.platform }}" -eq "Win32") { "build32" } else { "build64" }
+        $test = Get-ChildItem $build -Recurse -Filter langbar_activation_test.exe | Select-Object -First 1
+        $ime = Get-ChildItem $build -Recurse -Filter mzimeja.ime | Select-Object -First 1
+        if (!$test -or !$ime) { throw "IME or TSF test executable not found" }
+        & $test.FullName $ime.FullName
+        if ($LASTEXITCODE -ne 0) { throw "TSF activation test failed: $LASTEXITCODE" }
+
     - name: Test IME file replacement
       shell: pwsh
       run: |
