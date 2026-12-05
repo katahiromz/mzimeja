@@ -33,12 +33,14 @@ static int WINAPI TestMessageBoxW(HWND, LPCWSTR, LPCWSTR, UINT)
 
 static LPWSTR SourcePath(LPWSTR path)
 {
-    return lstrcpyW(path, g_source);
+    StringCchCopyW(path, MAX_PATH, g_source);
+    return path;
 }
 
 static LPWSTR DestinationPath(LPWSTR path)
 {
-    return lstrcpyW(path, g_destination);
+    StringCchCopyW(path, MAX_PATH, g_destination);
+    return path;
 }
 
 static BOOL WriteContents(LPCWSTR path, const char *contents)
@@ -73,10 +75,9 @@ int wmain()
     if (!GetTempPathW(MAX_PATH, temp) || !GetTempFileNameW(temp, L"mzt", 0, directory) ||
         !DeleteFileW(directory) || !CreateDirectoryW(directory, NULL))
         return 1;
-    swprintf(g_source, MAX_PATH, L"%ls\\source.ime", directory);
-    swprintf(g_destination, MAX_PATH, L"%ls\\destination.ime", directory);
-
-    BOOL success = WriteContents(g_source, "new") && WriteContents(g_destination, "old");
+    BOOL success = SUCCEEDED(StringCchPrintfW(g_source, MAX_PATH, L"%ls\\source.ime", directory)) &&
+                   SUCCEEDED(StringCchPrintfW(g_destination, MAX_PATH, L"%ls\\destination.ime", directory)) &&
+                   WriteContents(g_source, "new") && WriteContents(g_destination, "old");
     HANDLE lock = CreateFileW(g_destination, GENERIC_READ, FILE_SHARE_READ, NULL,
                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     success = success && lock != INVALID_HANDLE_VALUE;
