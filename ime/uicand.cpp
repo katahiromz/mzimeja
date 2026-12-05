@@ -17,8 +17,8 @@ extern "C" {
 // 候補ウィンドウの当たり判定。
 DWORD CandWnd_HitTest(HWND hWnd, POINT pt, InputContext *lpIMC)
 {
-    DWORD ret = 0;
-    int height = 0;
+    DWORD ret = 0xFFFFFFFF;
+    int height = ::GetSystemMetrics(SM_CYEDGE);
     HDC hDC = ::CreateCompatibleDC(NULL);
     ASSERT(hDC != NULL);
     HFONT hFont = (HFONT)::GetWindowLongPtr(hWnd, FIGWLP_FONT);
@@ -38,7 +38,7 @@ DWORD CandWnd_HitTest(HWND hWnd, POINT pt, InputContext *lpIMC)
                 ::GetTextExtentPoint32W(hDC, psz, ::lstrlenW(psz), &siz);
                 INT cy = siz.cy + CY_BORDER * 2;
                 if (height <= pt.y && pt.y < height + cy) {
-                    ret = i;
+                    ret = i - lpCandList->dwPageStart;
                     break;
                 }
                 height += cy;
@@ -65,15 +65,10 @@ void CandWnd_OnClick(HWND hWnd)
         InputContext *lpIMC = TheIME.LockIMC(hIMC);
         if (lpIMC) {
             dwSelection = CandWnd_HitTest(hWnd, pt, lpIMC);
-            lpIMC->SelectCand(dwSelection);
+            if (dwSelection != 0xFFFFFFFF)
+                lpIMC->SelectCand(dwSelection);
             TheIME.UnlockIMC(hIMC);
         }
-    }
-
-    if (dwSelection != 0xFFFFFFFF) {
-        LPARAM lParam = GCS_COMPALL | GCS_CURSORPOS;
-        TheIME.GenerateMessage(WM_IME_COMPOSITION, 0, lParam);
-        TheIME.GenerateMessage(WM_IME_NOTIFY, IMN_CHANGECANDIDATE, 1);
     }
 } // CandWnd_OnClick
 
@@ -91,10 +86,11 @@ CandWnd_WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         CandWnd_Paint(hWnd);
         break;
 
+    case WM_LBUTTONUP:
+        CandWnd_OnClick(hWnd);
+        break;
+
     case WM_SETCURSOR:
-        if (HIWORD(lParam) == WM_LBUTTONUP) {
-            CandWnd_OnClick(hWnd);
-        }
         ::SetCursor(::LoadCursor(NULL, IDC_ARROW));
         break;
 

@@ -24,12 +24,35 @@ static LRESULT CALLBACK TestWindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
 
 int wmain()
 {
+    LogCandInfo pagedInfo;
+    LogCandList pagedList;
+    for (int i = 0; i < 20; ++i)
+        pagedList.cand_strs.push_back(L"candidate");
+    pagedInfo.cand_lists.push_back(pagedList);
+    pagedInfo.PageDown();
+    bool ok = Check(pagedInfo.cand_lists[0].dwPageStart == 9 &&
+                    pagedInfo.cand_lists[0].dwSelection == 9,
+                    "PageDown candidate scrolling");
+    ok &= Check(pagedInfo.SelectCand(2) &&
+                pagedInfo.cand_lists[0].dwSelection == 11,
+                "select candidate on later page");
+    ok &= Check(!pagedInfo.SelectCand(9),
+                "reject candidate outside current page");
+    pagedInfo.PageDown();
+    ok &= Check(pagedInfo.cand_lists[0].dwPageStart == 18 &&
+                pagedInfo.cand_lists[0].dwSelection == 19,
+                "PageDown clamps to final candidate");
+    pagedInfo.PageUp();
+    ok &= Check(pagedInfo.cand_lists[0].dwPageStart == 9 &&
+                pagedInfo.cand_lists[0].dwSelection == 10,
+                "PageUp preserves selection offset");
+
     const RECT work = { 0, 0, 800, 600 };
     const RECT exclude = { 100, 100, 200, 120 };
     const SIZE size = { 150, 100 };
     POINT pt = { 100, 100 };
     POINT actual = CandidatePosExclude(pt, exclude, work, size, FALSE);
-    bool ok = Check(actual.x == 100 && actual.y == 120, "horizontal placement");
+    ok &= Check(actual.x == 100 && actual.y == 120, "horizontal placement");
     RECT bottom = { 100, 550, 200, 570 };
     actual = CandidatePosExclude(pt, bottom, work, size, FALSE);
     ok &= Check(actual.y == 450, "placement above exclusion");

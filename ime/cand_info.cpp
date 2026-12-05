@@ -61,10 +61,13 @@ void LogCandList::MovePrev()
 // キーボードのPageUpキーの処理。
 void LogCandList::PageUp()
 {
-    if (dwPageStart >= dwPageSize) {
-        dwSelection -= dwPageSize;
-    } else {
-        dwSelection = 0;
+    if (dwPageStart > 0) {
+        DWORD dwOffset = dwSelection - dwPageStart;
+        DWORD dwPrevPageStart = dwPageStart >= dwPageSize ?
+                                dwPageStart - dwPageSize : 0;
+        dwSelection = dwPrevPageStart + dwOffset;
+        if (dwSelection >= GetCandCount())
+            dwSelection = GetCandCount() - 1;
     }
     dwPageStart = dwSelection / CANDPAGE_SIZE * CANDPAGE_SIZE;
 }
@@ -72,10 +75,12 @@ void LogCandList::PageUp()
 // キーボードのPageDownキーの処理。
 void LogCandList::PageDown()
 {
-    if (dwPageStart + dwPageSize < GetCandCount()) {
-        dwSelection += dwPageSize;
-    } else {
-        dwSelection = GetCandCount() - 1;
+    DWORD dwNextPageStart = dwPageStart + dwPageSize;
+    if (dwNextPageStart < GetCandCount()) {
+        DWORD dwOffset = dwSelection - dwPageStart;
+        dwSelection = dwNextPageStart + dwOffset;
+        if (dwSelection >= GetCandCount())
+            dwSelection = GetCandCount() - 1;
     }
     dwPageStart = dwSelection / CANDPAGE_SIZE * CANDPAGE_SIZE;
 }
@@ -131,9 +136,10 @@ DWORD LogCandInfo::GetClauseCount() const
 // 候補を選択する。
 BOOL LogCandInfo::SelectCand(UINT uCandIndex)
 {
-    DWORD dwPageStart = cand_lists[iClause].dwPageStart;
-    if (dwPageStart + uCandIndex < cand_lists[iClause].dwPageSize) {
-        cand_lists[iClause].dwSelection = dwPageStart + uCandIndex;
+    LogCandList& cand_list = cand_lists[iClause];
+    if (uCandIndex < cand_list.dwPageSize &&
+        cand_list.dwPageStart + uCandIndex < cand_list.GetCandCount()) {
+        cand_list.dwSelection = cand_list.dwPageStart + uCandIndex;
         return TRUE;
     }
     return FALSE;
