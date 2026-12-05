@@ -49,10 +49,6 @@ mzimeja*-LL-setup/
 *.VC.VC.opendb
 *.VC.db
 
-# Rust build artifacts
-third_party/vibrato-c/target/
-third_party/vibrato-c/Cargo.lock
-
 !build_tools
 !build_tools/*.dll
 !build_tools/*.exe
