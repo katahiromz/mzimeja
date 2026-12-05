@@ -74,6 +74,15 @@ jobs:
         & $test.FullName $ime.FullName
         if ($LASTEXITCODE -ne 0) { throw "TSF activation test failed: $LASTEXITCODE" }
 
+    - name: Test IMM language bar menu
+      shell: pwsh
+      run: |
+        $build = if ("${{ matrix.platform }}" -eq "Win32") { "build32" } else { "build64" }
+        $test = Get-ChildItem $build -Recurse -Filter langbar_imm_test.exe | Select-Object -First 1
+        if (!$test) { throw "IMM language bar test executable not found" }
+        & $test.FullName
+        if ($LASTEXITCODE -ne 0) { throw "IMM language bar test failed: $LASTEXITCODE" }
+
     - name: Test IME file replacement
       shell: pwsh
       run: |

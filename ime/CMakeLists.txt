@@ -9,6 +9,7 @@ set(LIBIME_SOURCES
     immsec.cpp
     input.cpp
     langbar.cpp
+    langbar_imm.cpp
     keychar.cpp
     main.cpp
     postal.cpp
@@ -53,6 +54,9 @@ add_dependencies(ime_load_test ime)
 add_executable(langbar_activation_test ../test/langbar_activation_test.cpp)
 target_link_libraries(langbar_activation_test ole32 uuid)
 add_dependencies(langbar_activation_test ime)
+
+add_executable(langbar_imm_test ../test/langbar_imm_test.cpp)
+target_link_libraries(langbar_imm_test libime kernel32 user32 gdi32 advapi32 comctl32 imm32 shlwapi)
 
 add_executable(candidate_window_test ../test/candidate_window_test.cpp)
 target_link_libraries(candidate_window_test libime kernel32 user32 gdi32 advapi32 comctl32 imm32 shlwapi)

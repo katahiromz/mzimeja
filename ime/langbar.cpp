@@ -447,6 +447,14 @@ void MzImeLangBarSetInstance(HINSTANCE instance) {
     g_instance = instance;
 }
 
+void MzImeLangBarAddObject() {
+    InterlockedIncrement(&g_objectCount);
+}
+
+void MzImeLangBarReleaseObject() {
+    InterlockedDecrement(&g_objectCount);
+}
+
 extern "C" HRESULT WINAPI DllCanUnloadNow() {
     return (g_objectCount == 0 && g_lockCount == 0) ? S_OK : S_FALSE;
 }

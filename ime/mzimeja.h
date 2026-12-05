@@ -207,9 +207,14 @@ static inline DWORD HinshiToStyle(HinshiBunrui hinshi) {
 //////////////////////////////////////////////////////////////////////////////
 // Structures
 
+struct ImmLangBar;
+
 // UIEXTRA
 struct UIEXTRA {
     HIMC hIMC;
+    ImmLangBar *langBar;
+    BOOL langBarActive;
+    BOOL langBarStarting;
     HWND hwndStatus;
     BOOL bStatusOpen;
     HWND hwndCand;
