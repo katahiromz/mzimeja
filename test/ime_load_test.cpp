@@ -21,8 +21,20 @@ static bool TestImeMenu(HMODULE module)
     HIMC context = ImmCreateContext();
     if (!getMenu || !notify || !context) {
         fprintf(stderr, "Could not create an IME menu test context\n");
+        if (context)
+            ImmDestroyContext(context);
         return false;
     }
+
+    LPINPUTCONTEXT input = ImmLockIMC(context);
+    if (!input) {
+        fprintf(stderr, "Could not lock an IME menu test context\n");
+        ImmDestroyContext(context);
+        return false;
+    }
+    input->fOpen = TRUE;
+    input->fdwConversion = IME_CMODE_NATIVE | IME_CMODE_FULLSHAPE | IME_CMODE_ROMAN;
+    ImmUnlockIMC(context);
 
     DWORD total = getMenu(context, IGIMIF_RIGHTMENU, IGIMII_CMODE, NULL, NULL, 0);
     IMEMENUITEMINFO items[2];
@@ -36,16 +48,40 @@ static bool TestImeMenu(HMODULE module)
     bool ok = total > 1 && copied == 1 &&
               items[0].cbSize == sizeof(items[0]) &&
               items[0].dwItemData == 0 &&
+              items[0].wID == IDM_HIRAGANA &&
+              (items[0].fState & IMFS_CHECKED) != 0 &&
               memcmp(&items[1], &sentinel, sizeof(sentinel)) == 0 &&
               selected && !unknown;
+
+    IMEMENUITEMINFO full[32] = {};
+    DWORD fullCount = getMenu(context, IGIMIF_RIGHTMENU, IGIMII_CMODE, NULL,
+                              full, sizeof(full));
+    ok = ok && total <= _countof(full) && fullCount == total &&
+         full[6].wID == IDM_ROMAN_INPUT && (full[6].fState & IMFS_CHECKED) != 0 &&
+         full[7].wID == IDM_KANA_INPUT && (full[7].fState & IMFS_CHECKED) == 0;
+    input = ImmLockIMC(context);
+    if (input) {
+        input->fOpen = FALSE;
+        input->fdwConversion = 0;
+        ImmUnlockIMC(context);
+        fullCount = getMenu(context, IGIMIF_RIGHTMENU, IGIMII_CMODE, NULL,
+                            full, sizeof(full));
+        ok = ok && fullCount == total &&
+             full[4].wID == IDM_HALF_ASCII && (full[4].fState & IMFS_CHECKED) != 0 &&
+             (full[6].fState & IMFS_CHECKED) == 0 && (full[7].fState & IMFS_CHECKED) != 0;
+    } else {
+        ok = false;
+    }
+    ok = ok && getMenu(context, IGIMIF_RIGHTMENU, IGIMII_CMODE, NULL,
+                       full, sizeof(full[0]) - 1) == 0 &&
+         getMenu(NULL, IGIMIF_RIGHTMENU, IGIMII_CMODE, NULL,
+                 full, sizeof(full)) == 0;
     if (!ok) {
-        DWORD conversion = 0, sentence = 0;
-        BOOL conversionOk = ImmGetConversionStatus(context, &conversion, &sentence);
-        fprintf(stderr, "IME menu test: total=%lu copied=%lu cbSize=%lu data=%llu sentinel=%d selected=%d unknown=%d conversion=%d\n",
+        fprintf(stderr, "IME menu test: total=%lu copied=%lu cbSize=%lu data=%llu sentinel=%d selected=%d unknown=%d fullCount=%lu\n",
                 total, copied, items[0].cbSize,
                 (unsigned long long)items[0].dwItemData,
                 memcmp(&items[1], &sentinel, sizeof(sentinel)),
-                selected, unknown, conversionOk);
+                selected, unknown, fullCount);
     }
     ImmDestroyContext(context);
     if (!ok)

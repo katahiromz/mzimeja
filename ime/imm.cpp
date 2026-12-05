@@ -384,11 +384,12 @@ DWORD WINAPI ImeGetImeMenuItems(HIMC hIMC, DWORD dwFlags, DWORD dwType,
 
     if (lpImeParentMenu == NULL) {
         if (dwFlags & IGIMIF_RIGHTMENU) {
-            BOOL bOpen;
-            bOpen = ImmGetOpenStatus(hIMC);
-            DWORD dwConversion, dwSentence;
-            if (!ImmGetConversionStatus(hIMC, &dwConversion, &dwSentence))
+            LPINPUTCONTEXT context = ImmLockIMC(hIMC);
+            if (!context)
                 FOOTMARK_RETURN_LONG(0);
+            BOOL bOpen = context->fOpen;
+            DWORD dwConversion = context->fdwConversion;
+            ImmUnlockIMC(hIMC);
             INPUT_MODE imode;
             imode = InputModeFromConversionMode(bOpen, dwConversion);
 
