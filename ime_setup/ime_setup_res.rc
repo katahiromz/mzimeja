@@ -41,6 +41,7 @@ STRINGTABLE
     IDS_SETUPOK "MZ-IME setup succeeded."
     IDS_SETUPFAIL "MZ-IME setup failed."
     IDS_64BITNOTSUPPORTED "64-bit is not supported for this setup."
+    IDS_REBOOTREQUIRED "The IME file is in use. Restart Windows to complete its replacement."
 }
 
 //////////////////////////////////////////////////////////////////////////////

@@ -63,6 +63,15 @@ jobs:
         if (!$test) { throw "Candidate window test executable not found" }
         & $test.FullName
         if ($LASTEXITCODE -ne 0) { throw "Candidate window test failed: $LASTEXITCODE" }
+
+    - name: Test IME file replacement
+      shell: pwsh
+      run: |
+        $build = if ("${{ matrix.platform }}" -eq "Win32") { "build32" } else { "build64" }
+        $test = Get-ChildItem $build -Recurse -Filter ime_setup_copy_test.exe | Select-Object -First 1
+        if (!$test) { throw "IME setup copy test executable not found" }
+        & $test.FullName
+        if ($LASTEXITCODE -ne 0) { throw "IME setup copy test failed: $LASTEXITCODE" }
         
     - name: Upload build artifacts
       uses: actions/upload-artifact@v4
