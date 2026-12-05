@@ -7,6 +7,8 @@
 #include <algorithm>
 #include "resource.h"
 
+void MzImeLangBarSetInstance(HINSTANCE instance);
+
 //////////////////////////////////////////////////////////////////////////////
 
 // The table of guideline.
@@ -679,6 +681,7 @@ BOOL WINAPI DllMain(HINSTANCE hInstDLL, DWORD fdwReason, LPVOID lpvReserved)
     switch (fdwReason) {
     case DLL_PROCESS_ATTACH:
         ::DisableThreadLibraryCalls(hInstDLL);
+        MzImeLangBarSetInstance(hInstDLL);
         TheIME.Attach(hInstDLL);
         break;
 

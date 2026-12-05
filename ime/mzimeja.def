@@ -17,3 +17,7 @@ EXPORTS
     ImeEnumRegisterWord
     ImeSetCompositionString
     ImeGetImeMenuItems
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer
