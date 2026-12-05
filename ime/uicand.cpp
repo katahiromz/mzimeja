@@ -91,6 +91,8 @@ CandWnd_WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         break;
 
     case WM_SETCURSOR:
+        if (HIWORD(lParam) == WM_LBUTTONUP)
+            CandWnd_OnClick(hWnd);
         ::SetCursor(::LoadCursor(NULL, IDC_ARROW));
         break;
 
