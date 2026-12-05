@@ -4,6 +4,7 @@
 
 #include "mzimeja.h"
 #include "resource.h"
+#include "langbar_imm.h"
 
 extern "C" {
 
@@ -13,6 +14,54 @@ extern "C" {
 // WM_IME_SETCONTEXT で落とされているか)を、UIサーバーウィンドウのプロパティで覚える。
 // Chrome などは自前でインライン表示するため、このフラグを落としてくる。
 #define PROP_HIDE_COMP  TEXT("mzimeja.HideComp")
+
+static void SetLanguageBarActive(HWND hwnd, BOOL active)
+{
+    HGLOBAL handle = GetUIExtraFromServerWnd(hwnd);
+    UIEXTRA *extra = LockUIExtra(hwnd);
+    if (!extra)
+        return;
+    extra->langBarActive = active;
+    ImmLangBar *bar = NULL;
+    BOOL start = FALSE;
+    if (!active) {
+        bar = extra->langBar;
+        extra->langBar = NULL;
+    } else if (!extra->langBar && !extra->langBarStarting &&
+               !TheIME.m_bWinLogOn && Config_GetDWORD(L"UseLanguageBar", FALSE)) {
+        extra->langBarStarting = TRUE;
+        start = TRUE;
+    }
+    UnlockUIExtra(hwnd);
+    if (!active)
+        ImmLangBar_Destroy(bar);
+    if (!start)
+        return;
+
+    bar = ImmLangBar_Create(hwnd);
+    if (IsWindow(hwnd) && GetUIExtraFromServerWnd(hwnd) == handle) {
+        extra = LockUIExtra(hwnd);
+        if (extra) {
+            extra->langBarStarting = FALSE;
+            if (extra->langBarActive && !extra->langBar) {
+                extra->langBar = bar;
+                bar = NULL;
+            }
+            UnlockUIExtra(hwnd);
+        }
+    }
+    ImmLangBar_Destroy(bar);
+}
+
+static void UpdateLanguageBar(HWND hwnd)
+{
+    UIEXTRA *extra = LockUIExtra(hwnd);
+    if (extra) {
+        ImmLangBar *bar = extra->langBar;
+        UnlockUIExtra(hwnd);
+        ImmLangBar_Update(bar);
+    }
+}
 
 BOOL UI_IsCompHiddenByApp(HWND hUIWnd)
 {
@@ -111,6 +160,7 @@ void OnImeSetContext(HWND hWnd, HIMC hIMC, LPARAM lParam)
 
 void OnDestroy(HWND hWnd)
 {
+    SetLanguageBarActive(hWnd, FALSE);
     ::RemoveProp(hWnd, PROP_HIDE_COMP);
 
     UIEXTRA *lpUIExtra = LockUIExtra(hWnd);
@@ -156,7 +206,7 @@ LRESULT CALLBACK MZIMEWndProc(HWND hWnd, UINT message, WPARAM wParam,
     // Even if there is no current UI. these messages should not be pass to
     // DefWindowProc().
     if (hIMC == NULL) {
-        if (IsImeMessage2(message)) {
+        if (IsImeMessage2(message) && !(message == WM_IME_SELECT && !wParam)) {
             DPRINTA("Why hIMC is NULL?\n");
             DPRINTA("hWnd: %p, message: 0x%x, wParam: %x, lParam: %x\n",
                    hWnd, message, wParam, lParam);
@@ -183,6 +233,9 @@ LRESULT CALLBACK MZIMEWndProc(HWND hWnd, UINT message, WPARAM wParam,
         DPRINTA("WM_IME_SETCONTEXT\n");
         if (wParam) {
             OnImeSetContext(hWnd, hIMC, lParam);
+            SetLanguageBarActive(hWnd, hIMC != NULL);
+        } else {
+            UpdateLanguageBar(hWnd);
         }
         // else
         //    ShowUIWindows(hWnd, FALSE);
@@ -237,6 +290,10 @@ LRESULT CALLBACK MZIMEWndProc(HWND hWnd, UINT message, WPARAM wParam,
                 lpUIExtra->hIMC = hIMC; // hIMCをセット。
                 UnlockUIExtra(hWnd); // 余剰情報のロックを解除。
             }
+            if (hIMC)
+                SetLanguageBarActive(hWnd, TRUE);
+        } else {
+            SetLanguageBarActive(hWnd, FALSE);
         }
         break;
 
@@ -248,6 +305,8 @@ LRESULT CALLBACK MZIMEWndProc(HWND hWnd, UINT message, WPARAM wParam,
     case WM_IME_NOTIFY: // IME通知時。
         DPRINTA("WM_IME_NOTIFY\n");
         lRet = NotifyCommand(hIMC, hWnd, wParam, lParam);
+        if (wParam == IMN_SETOPENSTATUS || wParam == IMN_SETCONVERSIONMODE)
+            UpdateLanguageBar(hWnd);
         break;
 
     case WM_DESTROY: // ウィンドウ破棄時。
