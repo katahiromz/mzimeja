@@ -695,8 +695,12 @@ VOID OpenInputControlPanel(VOID) {
 }
 
 INT DoInstallAll(VOID) {
+    INT result = DoUninstallAll();
+    if (result)
+        return result;
+
 #ifdef _WIN64
-    INT result = DoInstall(TRUE);
+    result = DoInstall(TRUE);
     if (result)
         return result;
     result = ExecuteWow64Setup(L"/i-wow64");
@@ -705,7 +709,7 @@ INT DoInstallAll(VOID) {
     OpenInputControlPanel();
     return 0;
 #else
-    INT result = DoInstall(TRUE);
+    result = DoInstall(TRUE);
     if (!result)
         OpenInputControlPanel();
     return result;
