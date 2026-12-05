@@ -43,6 +43,7 @@ add_project_resource(imetests mzimeja_res.rc utf8)
 target_link_libraries(imetests libime kernel32 user32 gdi32 advapi32 comctl32 imm32 shlwapi)
 
 add_executable(ime_load_test ../test/ime_load_test.cpp)
+target_link_libraries(ime_load_test imm32)
 add_dependencies(ime_load_test ime)
 
 add_executable(candidate_window_test ../test/candidate_window_test.cpp)

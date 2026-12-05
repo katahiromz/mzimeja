@@ -1,10 +1,47 @@
 #include "../targetver.h"
 #include <windows.h>
 #include <stdio.h>
+#include <string.h>
 #include "../ime/immdev.h"
+#include "../ime/resource.h"
 
 typedef BOOL (WINAPI *ImeInquireProc)(LPIMEINFO, LPTSTR, DWORD);
 typedef BOOL (WINAPI *ImeSelectProc)(HIMC, BOOL);
+typedef BOOL (WINAPI *NotifyImeProc)(HIMC, DWORD, DWORD, DWORD);
+typedef DWORD (WINAPI *ImeGetImeMenuItemsProc)(HIMC, DWORD, DWORD,
+                                                LPIMEMENUITEMINFO,
+                                                LPIMEMENUITEMINFO, DWORD);
+
+static bool TestImeMenu(HMODULE module)
+{
+    ImeGetImeMenuItemsProc getMenu = reinterpret_cast<ImeGetImeMenuItemsProc>(
+        GetProcAddress(module, "ImeGetImeMenuItems"));
+    NotifyImeProc notify = reinterpret_cast<NotifyImeProc>(
+        GetProcAddress(module, "NotifyIME"));
+    HIMC context = ImmCreateContext();
+    if (!getMenu || !notify || !context) {
+        fprintf(stderr, "Could not create an IME menu test context\n");
+        return false;
+    }
+
+    DWORD total = getMenu(context, IGIMIF_RIGHTMENU, IGIMII_CMODE, NULL, NULL, 0);
+    IMEMENUITEMINFO items[2];
+    memset(items, 0xA5, sizeof(items));
+    DWORD copied = getMenu(context, IGIMIF_RIGHTMENU, IGIMII_CMODE, NULL,
+                           items, sizeof(items[0]));
+    IMEMENUITEMINFO sentinel;
+    memset(&sentinel, 0xA5, sizeof(sentinel));
+    bool ok = total > 1 && copied == 1 &&
+              items[0].cbSize == sizeof(items[0]) &&
+              items[0].dwItemData == 0 &&
+              memcmp(&items[1], &sentinel, sizeof(sentinel)) == 0 &&
+              notify(context, NI_IMEMENUSELECTED, IDM_CANCEL, 0) &&
+              !notify(context, NI_IMEMENUSELECTED, 0xFFFF, 0);
+    ImmDestroyContext(context);
+    if (!ok)
+        fprintf(stderr, "IME menu buffer or selection test failed\n");
+    return ok;
+}
 
 struct LoadData {
     const wchar_t *path;
@@ -104,6 +141,8 @@ int wmain(int argc, wchar_t **argv)
             return 1;
         }
     }
+    if (!TestImeMenu(data.module))
+        return 1;
     ReleaseMutex(mutex);
 
     HANDLE threads[2];

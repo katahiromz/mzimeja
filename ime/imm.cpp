@@ -280,7 +280,7 @@ BOOL WINAPI NotifyIME(HIMC hIMC, DWORD dwAction, DWORD dwIndex, DWORD dwValue)
 
     case NI_IMEMENUSELECTED:
         DPRINTA("NI_IMEMENUSELECTED\n");
-        TheIME.DoCommand(hIMC, dwIndex);
+        ret = TheIME.DoCommand(hIMC, dwIndex);
         break;
 
     default:
@@ -387,12 +387,17 @@ DWORD WINAPI ImeGetImeMenuItems(HIMC hIMC, DWORD dwFlags, DWORD dwType,
             BOOL bOpen;
             bOpen = ImmGetOpenStatus(hIMC);
             DWORD dwConversion, dwSentence;
-            ImmGetConversionStatus(hIMC, &dwConversion, &dwSentence);
+            if (!ImmGetConversionStatus(hIMC, &dwConversion, &dwSentence))
+                FOOTMARK_RETURN_LONG(0);
             INPUT_MODE imode;
             imode = InputModeFromConversionMode(bOpen, dwConversion);
 
-            for (size_t i = 0; i < _countof(top_menu_items); ++i) {
+            size_t count = dwSize / sizeof(IMEMENUITEMINFO);
+            if (count > _countof(top_menu_items))
+                count = _countof(top_menu_items);
+            for (size_t i = 0; i < count; ++i) {
                 const MYMENUITEM& item = top_menu_items[i];
+                ZeroMemory(&lpImeMenu[i], sizeof(lpImeMenu[i]));
                 lpImeMenu[i].cbSize = sizeof(IMEMENUITEMINFO);
                 lpImeMenu[i].fState = 0;
                 switch (item.nCommandID) {
@@ -459,7 +464,7 @@ DWORD WINAPI ImeGetImeMenuItems(HIMC hIMC, DWORD dwFlags, DWORD dwType,
                 }
                 lpImeMenu[i].hbmpItem = 0;
             }
-            ret = _countof(top_menu_items);
+            ret = (DWORD)count;
         }
     }
 
