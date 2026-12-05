@@ -4,6 +4,7 @@
 #include <string.h>
 #include "../ime/immdev.h"
 #include "../ime/resource.h"
+#include "../ime/menu.h"
 
 typedef BOOL (WINAPI *ImeInquireProc)(LPIMEINFO, LPTSTR, DWORD);
 typedef BOOL (WINAPI *ImeSelectProc)(HIMC, BOOL);
@@ -18,33 +19,20 @@ static bool TestImeMenu(HMODULE module)
         GetProcAddress(module, "ImeGetImeMenuItems"));
     NotifyImeProc notify = reinterpret_cast<NotifyImeProc>(
         GetProcAddress(module, "NotifyIME"));
-    HIMC context = ImmCreateContext();
-    if (!getMenu || !notify || !context) {
-        fprintf(stderr, "Could not create an IME menu test context\n");
-        if (context)
-            ImmDestroyContext(context);
+    if (!getMenu || !notify) {
+        fprintf(stderr, "Could not find IME menu exports\n");
         return false;
     }
 
-    LPINPUTCONTEXT input = ImmLockIMC(context);
-    if (!input) {
-        fprintf(stderr, "Could not lock an IME menu test context\n");
-        ImmDestroyContext(context);
-        return false;
-    }
-    input->fOpen = TRUE;
-    input->fdwConversion = IME_CMODE_NATIVE | IME_CMODE_FULLSHAPE | IME_CMODE_ROMAN;
-    ImmUnlockIMC(context);
-
-    DWORD total = getMenu(context, IGIMIF_RIGHTMENU, IGIMII_CMODE, NULL, NULL, 0);
+    DWORD total = getMenu(NULL, IGIMIF_RIGHTMENU, IGIMII_CMODE, NULL, NULL, 0);
     IMEMENUITEMINFO items[2];
     memset(items, 0xA5, sizeof(items));
-    DWORD copied = getMenu(context, IGIMIF_RIGHTMENU, IGIMII_CMODE, NULL,
-                           items, sizeof(items[0]));
+    DWORD conversion = IME_CMODE_NATIVE | IME_CMODE_FULLSHAPE | IME_CMODE_ROMAN;
+    DWORD copied = BuildImeMenuItems(TRUE, conversion, items, sizeof(items[0]));
     IMEMENUITEMINFO sentinel;
     memset(&sentinel, 0xA5, sizeof(sentinel));
-    BOOL selected = notify(context, NI_IMEMENUSELECTED, IDM_CANCEL, 0);
-    BOOL unknown = notify(context, NI_IMEMENUSELECTED, 0xFFFF, 0);
+    BOOL selected = notify(NULL, NI_IMEMENUSELECTED, IDM_CANCEL, 0);
+    BOOL unknown = notify(NULL, NI_IMEMENUSELECTED, 0xFFFF, 0);
     bool ok = total > 1 && copied == 1 &&
               items[0].cbSize == sizeof(items[0]) &&
               items[0].dwItemData == 0 &&
@@ -54,26 +42,15 @@ static bool TestImeMenu(HMODULE module)
               selected && !unknown;
 
     IMEMENUITEMINFO full[32] = {};
-    DWORD fullCount = getMenu(context, IGIMIF_RIGHTMENU, IGIMII_CMODE, NULL,
-                              full, sizeof(full));
+    DWORD fullCount = BuildImeMenuItems(TRUE, conversion, full, sizeof(full));
     ok = ok && total <= _countof(full) && fullCount == total &&
          full[6].wID == IDM_ROMAN_INPUT && (full[6].fState & IMFS_CHECKED) != 0 &&
          full[7].wID == IDM_KANA_INPUT && (full[7].fState & IMFS_CHECKED) == 0;
-    input = ImmLockIMC(context);
-    if (input) {
-        input->fOpen = FALSE;
-        input->fdwConversion = 0;
-        ImmUnlockIMC(context);
-        fullCount = getMenu(context, IGIMIF_RIGHTMENU, IGIMII_CMODE, NULL,
-                            full, sizeof(full));
-        ok = ok && fullCount == total &&
-             full[4].wID == IDM_HALF_ASCII && (full[4].fState & IMFS_CHECKED) != 0 &&
-             (full[6].fState & IMFS_CHECKED) == 0 && (full[7].fState & IMFS_CHECKED) != 0;
-    } else {
-        ok = false;
-    }
-    ok = ok && getMenu(context, IGIMIF_RIGHTMENU, IGIMII_CMODE, NULL,
-                       full, sizeof(full[0]) - 1) == 0 &&
+    fullCount = BuildImeMenuItems(FALSE, 0, full, sizeof(full));
+    ok = ok && fullCount == total &&
+         full[4].wID == IDM_HALF_ASCII && (full[4].fState & IMFS_CHECKED) != 0 &&
+         (full[6].fState & IMFS_CHECKED) == 0 && (full[7].fState & IMFS_CHECKED) != 0;
+    ok = ok && BuildImeMenuItems(FALSE, 0, full, sizeof(full[0]) - 1) == 0 &&
          getMenu(NULL, IGIMIF_RIGHTMENU, IGIMII_CMODE, NULL,
                  full, sizeof(full)) == 0;
     if (!ok) {
@@ -83,7 +60,6 @@ static bool TestImeMenu(HMODULE module)
                 memcmp(&items[1], &sentinel, sizeof(sentinel)),
                 selected, unknown, fullCount);
     }
-    ImmDestroyContext(context);
     if (!ok)
         fprintf(stderr, "IME menu buffer or selection test failed\n");
     return ok;

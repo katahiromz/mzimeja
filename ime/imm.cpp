@@ -3,6 +3,7 @@
 
 #include "mzimeja.h"
 #include "resource.h"
+#include "menu.h"
 
 extern "C" {
 
@@ -390,87 +391,90 @@ DWORD WINAPI ImeGetImeMenuItems(HIMC hIMC, DWORD dwFlags, DWORD dwType,
             BOOL bOpen = context->fOpen;
             DWORD dwConversion = context->fdwConversion;
             ImmUnlockIMC(hIMC);
-            INPUT_MODE imode;
-            imode = InputModeFromConversionMode(bOpen, dwConversion);
-
-            size_t count = dwSize / sizeof(IMEMENUITEMINFO);
-            if (count > _countof(top_menu_items))
-                count = _countof(top_menu_items);
-            for (size_t i = 0; i < count; ++i) {
-                const MYMENUITEM& item = top_menu_items[i];
-                ZeroMemory(&lpImeMenu[i], sizeof(lpImeMenu[i]));
-                lpImeMenu[i].cbSize = sizeof(IMEMENUITEMINFO);
-                lpImeMenu[i].fState = 0;
-                switch (item.nCommandID) {
-                case -1:
-                    lpImeMenu[i].fType = IMFT_SEPARATOR;
-                    break;
-                case IDM_HIRAGANA:
-                    lpImeMenu[i].fType = IMFT_RADIOCHECK;
-                    if (imode == IMODE_FULL_HIRAGANA) {
-                        lpImeMenu[i].fState = IMFS_CHECKED;
-                    }
-                    break;
-                case IDM_FULL_KATAKANA:
-                    lpImeMenu[i].fType = IMFT_RADIOCHECK;
-                    if (imode == IMODE_FULL_KATAKANA) {
-                        lpImeMenu[i].fState = IMFS_CHECKED;
-                    }
-                    break;
-                case IDM_FULL_ASCII:
-                    lpImeMenu[i].fType = IMFT_RADIOCHECK;
-                    if (imode == IMODE_FULL_ASCII) {
-                        lpImeMenu[i].fState = IMFS_CHECKED;
-                    }
-                    break;
-                case IDM_HALF_KATAKANA:
-                    lpImeMenu[i].fType = IMFT_RADIOCHECK;
-                    if (imode == IMODE_HALF_KANA) {
-                        lpImeMenu[i].fState = IMFS_CHECKED;
-                    }
-                    break;
-                case IDM_HALF_ASCII:
-                    lpImeMenu[i].fType = IMFT_RADIOCHECK;
-                    if (imode == IMODE_HALF_ASCII) {
-                        lpImeMenu[i].fState = IMFS_CHECKED;
-                    }
-                    break;
-                case IDM_ROMAN_INPUT:
-                case IDM_KANA_INPUT:
-                    lpImeMenu[i].fType = IMFT_RADIOCHECK;
-                    if (dwConversion & IME_CMODE_ROMAN) {
-                        if (item.nCommandID == IDM_ROMAN_INPUT) {
-                            lpImeMenu[i].fState = IMFS_CHECKED;
-                        }
-                    } else {
-                        if (item.nCommandID == IDM_KANA_INPUT) {
-                            lpImeMenu[i].fState = IMFS_CHECKED;
-                        }
-                    }
-                    break;
-                default:
-                    lpImeMenu[i].fType = 0;
-                    break;
-                }
-                if (item.bDisabled) {
-                    lpImeMenu[i].fState |= MFS_GRAYED;
-                }
-                lpImeMenu[i].wID = item.nCommandID;
-                lpImeMenu[i].hbmpChecked = 0;
-                lpImeMenu[i].hbmpUnchecked = 0;
-                if (item.nStringID != -1) {
-                    StringCchCopy(lpImeMenu[i].szString, _countof(lpImeMenu[i].szString), TheIME.LoadSTR(item.nStringID));
-                } else {
-                    lpImeMenu[i].szString[0] = TEXT('\0');
-                }
-                lpImeMenu[i].hbmpItem = 0;
-            }
-            ret = (DWORD)count;
+            ret = BuildImeMenuItems(bOpen, dwConversion, lpImeMenu, dwSize);
         }
     }
 
     FOOTMARK_RETURN_LONG(ret);
 } // ImeGetImeMenuItems
+
+DWORD BuildImeMenuItems(BOOL bOpen, DWORD dwConversion, LPIMEMENUITEMINFO lpImeMenu, DWORD dwSize)
+{
+    INPUT_MODE imode = InputModeFromConversionMode(bOpen, dwConversion);
+    size_t count = dwSize / sizeof(IMEMENUITEMINFO);
+    if (count > _countof(top_menu_items))
+        count = _countof(top_menu_items);
+    for (size_t i = 0; i < count; ++i) {
+        const MYMENUITEM &item = top_menu_items[i];
+        ZeroMemory(&lpImeMenu[i], sizeof(lpImeMenu[i]));
+        lpImeMenu[i].cbSize = sizeof(IMEMENUITEMINFO);
+        lpImeMenu[i].fState = 0;
+        switch (item.nCommandID) {
+        case -1:
+            lpImeMenu[i].fType = IMFT_SEPARATOR;
+            break;
+        case IDM_HIRAGANA:
+            lpImeMenu[i].fType = IMFT_RADIOCHECK;
+            if (imode == IMODE_FULL_HIRAGANA) {
+                lpImeMenu[i].fState = IMFS_CHECKED;
+            }
+            break;
+        case IDM_FULL_KATAKANA:
+            lpImeMenu[i].fType = IMFT_RADIOCHECK;
+            if (imode == IMODE_FULL_KATAKANA) {
+                lpImeMenu[i].fState = IMFS_CHECKED;
+            }
+            break;
+        case IDM_FULL_ASCII:
+            lpImeMenu[i].fType = IMFT_RADIOCHECK;
+            if (imode == IMODE_FULL_ASCII) {
+                lpImeMenu[i].fState = IMFS_CHECKED;
+            }
+            break;
+        case IDM_HALF_KATAKANA:
+            lpImeMenu[i].fType = IMFT_RADIOCHECK;
+            if (imode == IMODE_HALF_KANA) {
+                lpImeMenu[i].fState = IMFS_CHECKED;
+            }
+            break;
+        case IDM_HALF_ASCII:
+            lpImeMenu[i].fType = IMFT_RADIOCHECK;
+            if (imode == IMODE_HALF_ASCII) {
+                lpImeMenu[i].fState = IMFS_CHECKED;
+            }
+            break;
+        case IDM_ROMAN_INPUT:
+        case IDM_KANA_INPUT:
+            lpImeMenu[i].fType = IMFT_RADIOCHECK;
+            if (dwConversion & IME_CMODE_ROMAN) {
+                if (item.nCommandID == IDM_ROMAN_INPUT) {
+                    lpImeMenu[i].fState = IMFS_CHECKED;
+                }
+            } else {
+                if (item.nCommandID == IDM_KANA_INPUT) {
+                    lpImeMenu[i].fState = IMFS_CHECKED;
+                }
+            }
+            break;
+        default:
+            lpImeMenu[i].fType = 0;
+            break;
+        }
+        if (item.bDisabled) {
+            lpImeMenu[i].fState |= MFS_GRAYED;
+        }
+        lpImeMenu[i].wID = item.nCommandID;
+        lpImeMenu[i].hbmpChecked = 0;
+        lpImeMenu[i].hbmpUnchecked = 0;
+        if (item.nStringID != -1) {
+            StringCchCopy(lpImeMenu[i].szString, _countof(lpImeMenu[i].szString), TheIME.LoadSTR(item.nStringID));
+        } else {
+            lpImeMenu[i].szString[0] = TEXT('\0');
+        }
+        lpImeMenu[i].hbmpItem = 0;
+    }
+    return (DWORD)count;
+}
 
 //////////////////////////////////////////////////////////////////////////////
 
