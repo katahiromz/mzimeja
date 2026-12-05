@@ -101,7 +101,44 @@ int wmain()
     imc->hCandInfo = CandInfo::ReCreate(imc->hCandInfo, &info);
     if (!Check(imc->hCompStr && imc->hCandInfo, "IME context allocation failed"))
         return 1;
+    CandInfo *physicalInfo = imc->LockCandInfo();
+    CandList *physicalList = physicalInfo->GetList(0);
+    WCHAR pageText[24];
+    ok &= Check(!CandWnd_GetPageText(physicalList, pageText, _countof(pageText)),
+                "single page has no page indicator");
+    physicalList->dwCount = 20;
+    physicalList->dwPageSize = 9;
+    physicalList->dwPageStart = 0;
+    ok &= Check(CandWnd_GetPageText(physicalList, pageText, _countof(pageText)) &&
+                lstrcmpW(pageText, L"1 / 3") == 0, "first page indicator");
+    physicalList->dwPageStart = 9;
+    ok &= Check(CandWnd_GetPageText(physicalList, pageText, _countof(pageText)) &&
+                lstrcmpW(pageText, L"2 / 3") == 0, "middle page indicator");
+    physicalList->dwPageStart = 18;
+    ok &= Check(CandWnd_GetPageText(physicalList, pageText, _countof(pageText)) &&
+                lstrcmpW(pageText, L"3 / 3") == 0, "last page indicator");
+    physicalList->dwPageSize = 0;
+    ok &= Check(!CandWnd_GetPageText(physicalList, pageText, _countof(pageText)),
+                "zero page size has no page indicator");
+    physicalList->dwCount = 1;
+    physicalList->dwPageStart = 0;
+    physicalList->dwPageSize = 1;
+    imc->UnlockCandInfo();
     ui.hwndCand = candidate;
+    CandWnd_Resize(&ui, imc);
+    RECT singlePageRect;
+    GetClientRect(candidate, &singlePageRect);
+    list.dwPageSize = 1;
+    list.cand_strs.push_back(L"candidate");
+    info.cand_lists[0] = list;
+    imc->hCandInfo = CandInfo::ReCreate(imc->hCandInfo, &info);
+    if (!Check(imc->hCandInfo != NULL, "IME context allocation failed"))
+        return 1;
+    CandWnd_Resize(&ui, imc);
+    RECT multiPageRect;
+    GetClientRect(candidate, &multiPageRect);
+    ok &= Check(multiPageRect.bottom > singlePageRect.bottom,
+                "multiple pages reserve space for page indicator");
     imc->cfCandForm[0].dwIndex = 0;
     imc->cfCandForm[0].dwStyle = CFS_EXCLUDE;
     imc->cfCandForm[0].ptCurrentPos.x = 40;

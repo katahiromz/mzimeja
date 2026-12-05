@@ -166,6 +166,18 @@ void CandWnd_SetFont(UIEXTRA *lpUIExtra)
     ::SetWindowLongPtr(lpUIExtra->hwndCand, FIGWLP_FONT, (LONG_PTR)lpUIExtra->hFont);
 }
 
+BOOL CandWnd_GetPageText(const CandList *lpCandList, WCHAR *psz, size_t cch)
+{
+    DWORD size = lpCandList->dwPageSize;
+    if (!size || lpCandList->dwCount <= size)
+        return FALSE;
+
+    DWORD page = lpCandList->dwPageStart / size + 1;
+    DWORD pages = (lpCandList->dwCount - 1) / size + 1;
+    return SUCCEEDED(StringCchPrintfW(psz, cch, L"%lu / %lu",
+                                     (unsigned long)page, (unsigned long)pages));
+}
+
 // WM_PAINT
 void CandWnd_Paint(HWND hCandWnd)
 {
@@ -239,6 +251,13 @@ void CandWnd_Paint(HWND hCandWnd)
                     // go to next line
                     y += siz.cy + CY_BORDER * 2;
                 }
+                WCHAR pageText[24];
+                if (CandWnd_GetPageText(lpCandList, pageText, _countof(pageText))) {
+                    RECT rcPage = { x1, y + CY_BORDER, rc.right - x1, rc.bottom };
+                    ::SetTextColor(hdcMem, ::GetSysColor(COLOR_WINDOWTEXT));
+                    ::DrawTextW(hdcMem, pageText, -1, &rcPage,
+                                DT_SINGLELINE | DT_RIGHT | DT_NOPREFIX);
+                }
                 lpIMC->UnlockCandInfo();
             }
             ::SelectObject(hdcMem, hOldFont);
@@ -285,6 +304,13 @@ SIZE CandWnd_CalcSize(UIEXTRA *lpUIExtra, InputContext *lpIMC)
                 SIZE siz;
                 ::GetTextExtentPoint32W(hDC, psz, ::lstrlenW(psz), &siz);
                 if (width1 < siz.cx) width1 = siz.cx;
+                height += siz.cy + CY_BORDER * 2;
+            }
+            WCHAR pageText[24];
+            if (CandWnd_GetPageText(lpCandList, pageText, _countof(pageText))) {
+                SIZE siz;
+                ::GetTextExtentPoint32W(hDC, pageText, ::lstrlenW(pageText), &siz);
+                if (width1 + CX_HEADER < siz.cx) width1 = siz.cx - CX_HEADER;
                 height += siz.cy + CY_BORDER * 2;
             }
         } else {
