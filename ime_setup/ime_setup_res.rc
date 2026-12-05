@@ -32,7 +32,7 @@ STRINGTABLE
 {
     IDS_APPNAME "MZ-IME Setup"
     IDS_REGFAILED "Registry setup failed (#1)."
-    IDS_FAILCOPYFILE "Failed to copy files."
+    IDS_FAILCOPYFILE "Failed to copy files.\n\nSource: %ls\nDestination: %ls\nWindows error: %lu"
     IDS_IMELAYOUTTEXT "日本語 (MZ-IME)"
     IDS_FAILDOCONTACT "IME installation failed. Please contact the author with error code %d."
     IDS_REGDELETEFAIL "Registry deletion failed."
