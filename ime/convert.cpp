@@ -886,6 +886,7 @@ static size_t ScanBasicDict(WStrings& records, const WCHAR *dict_data, WCHAR ch)
     DPRINTW(L"%c\n", ch);
 
     ASSERT(dict_data);
+    records.clear();
 
     if (ch == 0)
         return 0;
@@ -898,16 +899,11 @@ static size_t ScanBasicDict(WStrings& records, const WCHAR *dict_data, WCHAR ch)
     if (pch1 == NULL)
         return FALSE;
 
-    const WCHAR *pch2 = pch1; // 現在の位置。
-    const WCHAR *pch3;
-    for (;;) {
-        // 現在の位置の次のレコード区切りと文字chの組み合わせを検索する。
-        pch3 = wcsstr(pch2 + 1, sz);
-        if (pch3 == NULL)
-            break; // なければループ終わり。
-        pch2 = pch3; // 現在の位置を更新。
-    }
-    pch3 = wcschr(pch2 + 1, RECORD_SEP); // 現在の位置の次のレコード区切りを検索する。
+    // 辞書は読み仮名でソートされているため、同じ先頭文字のレコードは連続する。
+    // 次のレコードの先頭文字だけを確認し、辞書末尾まで再検索しない。
+    const WCHAR *pch3 = wcschr(pch1 + 1, RECORD_SEP);
+    while (pch3 && pch3[1] == ch)
+        pch3 = wcschr(pch3 + 1, RECORD_SEP);
     if (pch3 == NULL)
         return FALSE;
 
@@ -1124,16 +1120,28 @@ static INT CALLBACK UserDictProc(LPCTSTR lpRead, DWORD dwStyle, LPCTSTR lpStr, L
 }
 
 // ユーザー辞書データをスキャンする。
-static size_t ScanUserDict(WStrings& records, WCHAR ch, Lattice *pThis)
+static void ScanUserDict(std::map<WCHAR, WStrings>& user_dict_index, Lattice *pThis)
 {
-    DPRINTW(L"%c\n", ch);
     s_UserDictRecords.clear();
     ImeEnumRegisterWord(UserDictProc, NULL, 0, NULL, pThis);
 
-    records.insert(records.end(), s_UserDictRecords.begin(), s_UserDictRecords.end());
+    for (size_t i = 0; i < s_UserDictRecords.size(); ++i) {
+        const std::wstring& record = s_UserDictRecords[i];
+        if (!record.empty() && record.find(FIELD_SEP) != std::wstring::npos)
+            user_dict_index[record[0]].push_back(record);
+    }
     s_UserDictRecords.clear();
+}
 
-    return records.size();
+static size_t AppendUserDictRecords(WStrings& records,
+                                    const std::map<WCHAR, WStrings>& user_dict_index,
+                                    WCHAR ch)
+{
+    std::map<WCHAR, WStrings>::const_iterator it = user_dict_index.find(ch);
+    if (it == user_dict_index.end())
+        return 0;
+    records.insert(records.end(), it->second.begin(), it->second.end());
+    return it->second.size();
 }
 
 //////////////////////////////////////////////////////////////////////////////
@@ -1875,7 +1883,8 @@ void Lattice::AddExtraNodes()
 } // Lattice::AddExtraNodes
 
 // 辞書からノード群を追加する。
-BOOL Lattice::AddNodesFromDict(size_t index, const WCHAR *dict_data)
+BOOL Lattice::AddNodesFromDict(size_t index, const WCHAR *dict_data,
+                               const std::map<WCHAR, WStrings>& user_dict_index)
 {
     FOOTMARK();
     const size_t length = m_pre.size();
@@ -2033,7 +2042,7 @@ BOOL Lattice::AddNodesFromDict(size_t index, const WCHAR *dict_data)
                 for (size_t dict_index = saved; dict_index < end; ++dict_index) {
                     records.clear();
                     ScanBasicDict(records, dict_data, m_pre[dict_index]);
-                    ScanUserDict(records, m_pre[dict_index], this);
+                    AppendUserDictRecords(records, user_dict_index, m_pre[dict_index]);
 
                     for (size_t i = 0; i < records.size(); ++i) {
                         std::wstring& record = records[i];
@@ -2098,7 +2107,7 @@ BOOL Lattice::AddNodesFromDict(size_t index, const WCHAR *dict_data)
         DPRINTW(L"ScanBasicDict(%c) count: %d\n", m_pre[index], count);
 
         // ユーザー辞書をスキャンする。
-        count = ScanUserDict(records, m_pre[index], this);
+        count = AppendUserDictRecords(records, user_dict_index, m_pre[index]);
         DPRINTW(L"ScanUserDict(%c) count: %d\n", m_pre[index], count);
 
         // 各レコードをフィールドに分割し、処理する。
@@ -2125,7 +2134,8 @@ struct lattice_compare
 };
 
 // 単一文節変換用のノード群を追加する。
-BOOL Lattice::AddNodesFromDict(const WCHAR *dict_data)
+BOOL Lattice::AddNodesFromDict(const WCHAR *dict_data,
+                               const std::map<WCHAR, WStrings>& user_dict_index)
 {
     // 区切りを準備。
     std::wstring sep;
@@ -2138,7 +2148,7 @@ BOOL Lattice::AddNodesFromDict(const WCHAR *dict_data)
     DPRINTW(L"ScanBasicDict(%c) count: %d\n", m_pre[0], count);
 
     // ユーザー辞書をスキャンする。
-    count = ScanUserDict(records, m_pre[0], this);
+    count = AppendUserDictRecords(records, user_dict_index, m_pre[0]);
     DPRINTW(L"ScanUserDict(%c) count: %d\n", m_pre[0], count);
 
     // 各レコードをフィールドに分割して処理。
@@ -4291,11 +4301,13 @@ BOOL Lattice::AddNodesForMulti(const std::wstring& pre)
     ASSERT(pre.size() != 0);
     m_pre = pre; // 変換前の文字列。
     m_chunks.resize(pre.size() + 1);
+    std::map<WCHAR, WStrings> user_dict_index;
+    ScanUserDict(user_dict_index, this);
 
     WCHAR *dict_data1 = g_basic_dict.Lock(); // 基本辞書をロック。
     if (dict_data1) {
         // ノード群を追加。
-        AddNodesFromDict(0, dict_data1);
+        AddNodesFromDict(0, dict_data1, user_dict_index);
 
         g_basic_dict.Unlock(dict_data1); // 基本辞書のロックを解除。
     }
@@ -4303,7 +4315,7 @@ BOOL Lattice::AddNodesForMulti(const std::wstring& pre)
     WCHAR *dict_data2 = g_name_dict.Lock(); // 人名・地名辞書をロック。
     if (dict_data2) {
         // ノード群を追加。
-        AddNodesFromDict(0, dict_data2);
+        AddNodesFromDict(0, dict_data2, user_dict_index);
 
         g_name_dict.Unlock(dict_data2); // 人名・地名辞書のロックを解除。
     }
@@ -4320,13 +4332,15 @@ BOOL Lattice::AddNodesForSingle(const std::wstring& pre)
     ASSERT(pre.size() != 0);
     m_pre = pre;
     m_chunks.resize(pre.size() + 1);
+    std::map<WCHAR, WStrings> user_dict_index;
+    ScanUserDict(user_dict_index, this);
 
     BOOL bOK = TRUE;
 
     WCHAR *dict_data1 = g_basic_dict.Lock(); // 基本辞書をロックする。
     if (dict_data1) {
         // ノード群を追加。
-        if (!AddNodesFromDict(dict_data1)) {
+        if (!AddNodesFromDict(dict_data1, user_dict_index)) {
             AddComplement(0, pre.size(), pre.size());
         }
 
@@ -4338,7 +4352,7 @@ BOOL Lattice::AddNodesForSingle(const std::wstring& pre)
     WCHAR *dict_data2 = g_name_dict.Lock(); // 人名・地名辞書をロックする。
     if (dict_data2) {
         // ノード群を追加。
-        if (!AddNodesFromDict(dict_data2)) {
+        if (!AddNodesFromDict(dict_data2, user_dict_index)) {
             AddComplement(0, pre.size(), pre.size());
         }
 

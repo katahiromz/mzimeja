@@ -480,8 +480,10 @@ struct Lattice {
     void SetParens();
     void SetSymbols();
 
-    BOOL AddNodesFromDict(size_t index, const WCHAR *dict_data);
-    BOOL AddNodesFromDict(const WCHAR *dict_data);
+    BOOL AddNodesFromDict(size_t index, const WCHAR *dict_data,
+                          const std::map<WCHAR, WStrings>& user_dict_index);
+    BOOL AddNodesFromDict(const WCHAR *dict_data,
+                          const std::map<WCHAR, WStrings>& user_dict_index);
     void ResetLatticeInfo();
     void UpdateLinksAndBranches();
     BOOL OptimizeMarking(LatticeNode *ptr0);
