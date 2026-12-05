@@ -1,10 +1,69 @@
 #include "../targetver.h"
 #include <windows.h>
 #include <stdio.h>
+#include <string.h>
 #include "../ime/immdev.h"
+#include "../ime/resource.h"
+#include "../ime/menu.h"
 
 typedef BOOL (WINAPI *ImeInquireProc)(LPIMEINFO, LPTSTR, DWORD);
 typedef BOOL (WINAPI *ImeSelectProc)(HIMC, BOOL);
+typedef BOOL (WINAPI *NotifyImeProc)(HIMC, DWORD, DWORD, DWORD);
+typedef DWORD (WINAPI *ImeGetImeMenuItemsProc)(HIMC, DWORD, DWORD,
+                                                LPIMEMENUITEMINFO,
+                                                LPIMEMENUITEMINFO, DWORD);
+
+static bool TestImeMenu(HMODULE module)
+{
+    ImeGetImeMenuItemsProc getMenu = reinterpret_cast<ImeGetImeMenuItemsProc>(
+        GetProcAddress(module, "ImeGetImeMenuItems"));
+    NotifyImeProc notify = reinterpret_cast<NotifyImeProc>(
+        GetProcAddress(module, "NotifyIME"));
+    if (!getMenu || !notify) {
+        fprintf(stderr, "Could not find IME menu exports\n");
+        return false;
+    }
+
+    DWORD total = getMenu(NULL, IGIMIF_RIGHTMENU, IGIMII_CMODE, NULL, NULL, 0);
+    IMEMENUITEMINFO items[2];
+    memset(items, 0xA5, sizeof(items));
+    DWORD conversion = IME_CMODE_NATIVE | IME_CMODE_FULLSHAPE | IME_CMODE_ROMAN;
+    DWORD copied = BuildImeMenuItems(TRUE, conversion, items, sizeof(items[0]));
+    IMEMENUITEMINFO sentinel;
+    memset(&sentinel, 0xA5, sizeof(sentinel));
+    BOOL selected = notify(NULL, NI_IMEMENUSELECTED, IDM_CANCEL, 0);
+    BOOL unknown = notify(NULL, NI_IMEMENUSELECTED, 0xFFFF, 0);
+    bool ok = total > 1 && copied == 1 &&
+              items[0].cbSize == sizeof(items[0]) &&
+              items[0].dwItemData == 0 &&
+              items[0].wID == IDM_HIRAGANA &&
+              (items[0].fState & IMFS_CHECKED) != 0 &&
+              memcmp(&items[1], &sentinel, sizeof(sentinel)) == 0 &&
+              selected && !unknown;
+
+    IMEMENUITEMINFO full[32] = {};
+    DWORD fullCount = BuildImeMenuItems(TRUE, conversion, full, sizeof(full));
+    ok = ok && total <= _countof(full) && fullCount == total &&
+         full[6].wID == IDM_ROMAN_INPUT && (full[6].fState & IMFS_CHECKED) != 0 &&
+         full[7].wID == IDM_KANA_INPUT && (full[7].fState & IMFS_CHECKED) == 0;
+    fullCount = BuildImeMenuItems(FALSE, 0, full, sizeof(full));
+    ok = ok && fullCount == total &&
+         full[4].wID == IDM_HALF_ASCII && (full[4].fState & IMFS_CHECKED) != 0 &&
+         (full[6].fState & IMFS_CHECKED) == 0 && (full[7].fState & IMFS_CHECKED) != 0;
+    ok = ok && BuildImeMenuItems(FALSE, 0, full, sizeof(full[0]) - 1) == 0 &&
+         getMenu(NULL, IGIMIF_RIGHTMENU, IGIMII_CMODE, NULL,
+                 full, sizeof(full)) == 0;
+    if (!ok) {
+        fprintf(stderr, "IME menu test: total=%lu copied=%lu cbSize=%lu data=%llu sentinel=%d selected=%d unknown=%d fullCount=%lu\n",
+                total, copied, items[0].cbSize,
+                (unsigned long long)items[0].dwItemData,
+                memcmp(&items[1], &sentinel, sizeof(sentinel)),
+                selected, unknown, fullCount);
+    }
+    if (!ok)
+        fprintf(stderr, "IME menu buffer or selection test failed\n");
+    return ok;
+}
 
 struct LoadData {
     const wchar_t *path;
@@ -104,6 +163,8 @@ int wmain(int argc, wchar_t **argv)
             return 1;
         }
     }
+    if (!TestImeMenu(data.module))
+        return 1;
     ReleaseMutex(mutex);
 
     HANDLE threads[2];
