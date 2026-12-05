@@ -302,7 +302,7 @@ DoProcessKey(
         }
         break;
     case VK_PRIOR: // Page Up
-        if (bOpen && bCompStr) {
+        if (bOpen && bCompStr && lpIMC->HasCandInfo()) {
             if (bDoAction) {
                 lpIMC->PageUp();
             }
@@ -311,7 +311,7 @@ DoProcessKey(
         }
         break;
     case VK_NEXT: // Page Down
-        if (bOpen && bCompStr) {
+        if (bOpen && bCompStr && lpIMC->HasCandInfo()) {
             if (bDoAction) {
                 lpIMC->PageDown();
             }
