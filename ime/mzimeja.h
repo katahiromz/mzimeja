@@ -273,6 +273,7 @@ void StatusWnd_Update(UIEXTRA *lpUIExtra);
 
 // uicand.cpp
 LRESULT CALLBACK CandWnd_WindowProc(HWND, UINT, WPARAM, LPARAM);
+BOOL CandWnd_GetPageText(const CandList *lpCandList, WCHAR *psz, size_t cch);
 void CandWnd_Paint(HWND hCandWnd);
 void CandWnd_Create(HWND hUIWnd, UIEXTRA *lpUIExtra, InputContext *lpIMC);
 void CandWnd_SetFont(UIEXTRA *lpUIExtra);
