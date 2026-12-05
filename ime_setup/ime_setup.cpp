@@ -13,6 +13,7 @@
 #include "resource.h"
 
 HINSTANCE g_hInstance;
+BOOL g_rebootRequired = FALSE;
 
 //////////////////////////////////////////////////////////////////////////////
 
@@ -50,7 +51,25 @@ LPWSTR GetSrcImePathName64(LPWSTR pszPath) {
 }
 
 LPWSTR GetSystemImePathName(LPWSTR pszPath) {
-    GetSystemDirectory(pszPath, MAX_PATH);
+#ifndef _WIN64
+    // Delayed moves are performed outside WOW64 redirection during boot.
+    typedef BOOL (WINAPI *IsWow64ProcessProc)(HANDLE, PBOOL);
+    typedef UINT (WINAPI *GetSystemWow64DirectoryProc)(LPWSTR, UINT);
+    HMODULE kernel = GetModuleHandleW(L"kernel32.dll");
+    IsWow64ProcessProc isWow64Process =
+        (IsWow64ProcessProc)GetProcAddress(kernel, "IsWow64Process");
+    GetSystemWow64DirectoryProc getWow64Directory =
+        (GetSystemWow64DirectoryProc)GetProcAddress(kernel, "GetSystemWow64DirectoryW");
+    BOOL isWow64 = FALSE;
+    if (isWow64Process && getWow64Directory &&
+        isWow64Process(GetCurrentProcess(), &isWow64) && isWow64 &&
+        getWow64Directory(pszPath, MAX_PATH))
+    {
+        StringCchCatW(pszPath, MAX_PATH, L"\\mzimeja.ime");
+        return pszPath;
+    }
+#endif
+    GetSystemDirectoryW(pszPath, MAX_PATH);
     StringCchCatW(pszPath, MAX_PATH, L"\\mzimeja.ime");
     return pszPath;
 }
@@ -148,6 +167,24 @@ BOOL CopyImeFile(LPWSTR (*getSource)(LPWSTR), LPWSTR (*getDestination)(LPWSTR),
         if (CopyFileW(source, szPathDest, FALSE))
             return TRUE;
         error = GetLastError();
+        if (error == ERROR_SHARING_VIOLATION || error == ERROR_ACCESS_DENIED) {
+            WCHAR directory[MAX_PATH], temporary[MAX_PATH];
+            StringCchCopyW(directory, _countof(directory), szPathDest);
+            PathRemoveFileSpecW(directory);
+            if (GetTempFileNameW(directory, L"mzi", 0, temporary)) {
+                if (CopyFileW(source, temporary, FALSE)) {
+                    if (MoveFileExW(temporary, szPathDest,
+                                    MOVEFILE_DELAY_UNTIL_REBOOT | MOVEFILE_REPLACE_EXISTING)) {
+                        g_rebootRequired = TRUE;
+                        return TRUE;
+                    }
+                }
+                error = GetLastError();
+                DeleteFileW(temporary);
+            } else {
+                error = GetLastError();
+            }
+        }
     }
 
     WCHAR szMsg[2 * MAX_PATH + 256];
@@ -222,7 +259,7 @@ BOOL SetImeHKL(HKL hKL)
 
     WCHAR szHKL[16];
     StringCchPrintfW(szHKL, _countof(szHKL), L"%08X", HandleToUlong(hKL));
-    DWORD cbHKL = lstrlenW(szHKL) * sizeof(WCHAR);
+    DWORD cbHKL = (lstrlenW(szHKL) + 1) * sizeof(WCHAR);
     error = RegSetValueExW(hKey, L"szHKL", 0, REG_SZ, (PBYTE)szHKL, cbHKL);
     RegCloseKey(hKey);
     return !error;
@@ -277,7 +314,8 @@ INT DoSetRegistry1(VOID) {
         return -1;
 
     // IMEのHKLを覚えておく。
-    SetImeHKL(hKL);
+    if (!SetImeHKL(hKL))
+        return -1;
 
     BOOL ret = FALSE;
     HKEY hKey;
@@ -524,23 +562,23 @@ INT DoInstall(BOOL copyFiles) {
         return 1;
     }
 
-    WCHAR szPath[MAX_PATH];
-    ::GetSystemDirectoryW(szPath, MAX_PATH);
-    StringCchCatW(szPath, _countof(szPath), L"\\mzimeja.ime");
-    HKL hImeKL = ImmInstallIME(szPath, DoLoadString(IDS_IMELAYOUTTEXT));
+    HKL hImeKL = FindImeHKL();
     if (!hImeKL) {
-        // failure
-        WCHAR szMsg[128];
-        DWORD dwError = ::GetLastError();
-        StringCchPrintfW(szMsg, _countof(szMsg), DoLoadString(IDS_FAILDOCONTACT), dwError);
-        ::MessageBoxW(NULL, szMsg, NULL, MB_ICONERROR);
-        return 3;
-    }
+        WCHAR szPath[MAX_PATH];
+        GetSystemImePathName(szPath);
+        hImeKL = ImmInstallIME(szPath, DoLoadString(IDS_IMELAYOUTTEXT));
+        if (!hImeKL) {
+            WCHAR szMsg[128];
+            DWORD dwError = ::GetLastError();
+            StringCchPrintfW(szMsg, _countof(szMsg), DoLoadString(IDS_FAILDOCONTACT), dwError);
+            ::MessageBoxW(NULL, szMsg, NULL, MB_ICONERROR);
+            return 3;
+        }
 
-    // Boardcast WM_INPUTLANGCHANGEREQUEST message
-    DWORD recipients = BSM_APPLICATIONS;
-    BroadcastSystemMessage(BSF_POSTMESSAGE | BSF_IGNORECURRENTTASK, &recipients,
-                           WM_INPUTLANGCHANGEREQUEST, 0, (LPARAM)hImeKL);
+        DWORD recipients = BSM_APPLICATIONS;
+        BroadcastSystemMessage(BSF_POSTMESSAGE | BSF_IGNORECURRENTTASK, &recipients,
+                               WM_INPUTLANGCHANGEREQUEST, 0, (LPARAM)hImeKL);
+    }
 
     if (0 != DoSetRegistry1()) {
         // failure
@@ -695,25 +733,16 @@ VOID OpenInputControlPanel(VOID) {
 }
 
 INT DoInstallAll(VOID) {
-    INT result = DoUninstallAll();
-    if (result)
-        return result;
-
+    INT result = DoInstall(TRUE);
 #ifdef _WIN64
-    result = DoInstall(TRUE);
-    if (result)
-        return result;
-    result = ExecuteWow64Setup(L"/i-wow64");
-    if (result)
-        return result;
-    OpenInputControlPanel();
-    return 0;
-#else
-    result = DoInstall(TRUE);
+    if (!result)
+        result = ExecuteWow64Setup(L"/i-wow64");
+#endif
+    if (g_rebootRequired)
+        MessageBoxW(NULL, DoLoadString(IDS_REBOOTREQUIRED), NULL, MB_ICONINFORMATION);
     if (!result)
         OpenInputControlPanel();
     return result;
-#endif
 }
 
 INT DoUninstallAll(VOID) {

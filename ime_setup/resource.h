@@ -14,6 +14,7 @@
 #define IDS_SETUPOK                         9
 #define IDS_SETUPFAIL                       10
 #define IDS_64BITNOTSUPPORTED               11
+#define IDS_REBOOTREQUIRED                  12
 
 #ifdef APSTUDIO_INVOKED
     #ifndef APSTUDIO_READONLY_SYMBOLS
