@@ -28,7 +28,7 @@ static void SetLanguageBarActive(HWND hwnd, BOOL active)
         bar = extra->langBar;
         extra->langBar = NULL;
     } else if (!extra->langBar && !extra->langBarStarting &&
-               !TheIME.m_bWinLogOn && Config_GetDWORD(L"UseLanguageBar", FALSE)) {
+               !TheIME.m_bWinLogOn && Config_GetDWORD(L"UseLanguageBar", TRUE)) {
         extra->langBarStarting = TRUE;
         start = TRUE;
     }
