@@ -90,7 +90,8 @@ Windows 10/11を利用している場合は、MZ-IMEをインストールした�
 「言語設定」の「キーボード」で「言語リストを使用します (推奨)」を
 選んでください。
 
-TSF言語バー連携は試験的な機能です。使用するには、レジストリの
+TSF言語バー連携は試験的な機能で、既定では無効です。Windows XPでも使用するには、
+レジストリの
 HKEY_CURRENT_USER\SOFTWARE\Katayama Hirofumi MZ\mzimeja に DWORD 値
 UseLanguageBar を作成して 1 に設定し、アプリを再起動してください。
 Windows 2000では別途 TSF 1.0 が必要です。TSF が使えない場合は従来の状態
