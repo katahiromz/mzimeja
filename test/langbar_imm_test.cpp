@@ -80,6 +80,8 @@ public:
     STDMETHODIMP_(ULONG) AddRef() { return 1; }
     STDMETHODIMP_(ULONG) Release() { return 1; }
     STDMETHODIMP AdviseEventSink(ITfLangBarEventSink *, HWND, DWORD, DWORD *) { return E_NOTIMPL; }
+    // The method name differs between the Microsoft and MinGW headers.
+    STDMETHODIMP UnadviseEventSink(DWORD) { return E_NOTIMPL; }
     STDMETHODIMP UnAdviseEventSink(DWORD) { return E_NOTIMPL; }
     STDMETHODIMP GetThreadMarshalInterface(DWORD, DWORD, REFIID, IUnknown **) { return E_NOTIMPL; }
     STDMETHODIMP GetThreadLangBarItemMgr(DWORD, ITfLangBarItemMgr **, DWORD *) { return E_NOTIMPL; }
