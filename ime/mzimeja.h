@@ -215,6 +215,7 @@ struct UIEXTRA {
     ImmLangBar *langBar;
     BOOL langBarActive;
     BOOL langBarStarting;
+    BOOL langBarVisible;
     HWND hwndStatus;
     BOOL bStatusOpen;
     HWND hwndCand;
