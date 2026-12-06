@@ -66,7 +66,7 @@ STYLE DS_CENTER | DS_NOIDLEMSG | DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPT
 FONT 10, "ＭＳ Ｐゴシック"
 {
     ICON 0, ico1, 5, 5, 20, 20, WS_GROUP
-    LTEXT "MZ-IME日本語入力 1.0.1.7\nby 片山博文MZ\npublic domain software (PDS)", 0, 33, 5, 145, 30
+    LTEXT "MZ-IME日本語入力 1.0.1.7\nby 片山博文MZ\nLicense: GPL 3.0", 0, 33, 5, 145, 30
     DEFPUSHBUTTON "OK", IDOK, 5, 45, 60, 14, BS_CENTER
     PUSHBUTTON "ホームページへ移動(&M)", psh1, 70, 45, 110, 14, BS_CENTER
 }
