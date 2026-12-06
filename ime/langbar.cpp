@@ -25,7 +25,9 @@ LONG g_lockCount = 0;
 
 HRESULT MyCreateInstance(REFIID riid, void **object);
 
-#define final /**/
+#if __cplusplus < 201103L
+    #define final
+#endif
 
 class LangBarItem final : public ITfLangBarItemButton, public ITfSource {
 public:
