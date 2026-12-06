@@ -23,7 +23,9 @@ HINSTANCE g_instance = NULL;
 LONG g_objectCount = 0;
 LONG g_lockCount = 0;
 
-HRESULT CreateInstance(REFIID riid, void **object);
+HRESULT MyCreateInstance(REFIID riid, void **object);
+
+#define final /**/
 
 class LangBarItem final : public ITfLangBarItemButton, public ITfSource {
 public:
@@ -274,7 +276,7 @@ public:
     STDMETHODIMP CreateInstance(IUnknown *outer, REFIID riid, void **object) override {
         if (outer)
             return CLASS_E_NOAGGREGATION;
-        return ::CreateInstance(riid, object);
+        return MyCreateInstance(riid, object);
     }
 
     STDMETHODIMP LockServer(BOOL lock) override {
@@ -289,7 +291,7 @@ private:
     LONG m_refCount;
 };
 
-HRESULT CreateInstance(REFIID riid, void **object) {
+HRESULT MyCreateInstance(REFIID riid, void **object) {
     if (!object)
         return E_POINTER;
     *object = NULL;
