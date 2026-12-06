@@ -25,7 +25,7 @@ LONG g_lockCount = 0;
 
 HRESULT MyCreateInstance(REFIID riid, void **object);
 
-#if __cplusplus < 201103L
+#if __cplusplus < 201402L
     #define final
 #endif
 
