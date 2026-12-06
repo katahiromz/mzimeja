@@ -223,7 +223,7 @@ BOOL WINAPI NotifyIME(HIMC hIMC, DWORD dwAction, DWORD dwIndex, DWORD dwValue)
         DPRINTA("NI_SELECTCANDIDATESTR\n");
         lpIMC = TheIME.LockIMC(hIMC);
         if (lpIMC) {
-            if (dwIndex == 1) {
+            if (dwIndex == 0) {
                 ret = lpIMC->SelectCand(dwValue);
             }
             TheIME.UnlockIMC(hIMC);
@@ -234,7 +234,7 @@ BOOL WINAPI NotifyIME(HIMC hIMC, DWORD dwAction, DWORD dwIndex, DWORD dwValue)
         DPRINTA("NI_CHANGECANDIDATELIST\n");
         lpIMC = TheIME.LockIMC(hIMC);
         if (lpIMC) {
-            if (dwIndex == 1 && lpIMC->HasCandInfo()) ret = TRUE;
+            if (dwIndex == 0 && lpIMC->HasCandInfo()) ret = TRUE;
             TheIME.UnlockIMC(hIMC);
         }
         break;
@@ -243,7 +243,7 @@ BOOL WINAPI NotifyIME(HIMC hIMC, DWORD dwAction, DWORD dwIndex, DWORD dwValue)
         DPRINTA("NI_SETCANDIDATE_PAGESIZE\n");
         lpIMC = TheIME.LockIMC(hIMC);
         if (lpIMC) {
-            if (dwIndex == 1 && lpIMC->HasCandInfo()) {
+            if (dwIndex == 0 && lpIMC->HasCandInfo()) {
                 lpCandInfo = lpIMC->LockCandInfo();
                 if (lpCandInfo) {
                     if (lpCandInfo->dwCount > 0) {
@@ -263,7 +263,7 @@ BOOL WINAPI NotifyIME(HIMC hIMC, DWORD dwAction, DWORD dwIndex, DWORD dwValue)
         DPRINTA("NI_SETCANDIDATE_PAGESTART\n");
         lpIMC = TheIME.LockIMC(hIMC);
         if (lpIMC) {
-            if (dwIndex == 1 && lpIMC->HasCandInfo()) {
+            if (dwIndex == 0 && lpIMC->HasCandInfo()) {
                 lpCandInfo = lpIMC->LockCandInfo();
                 if (lpCandInfo) {
                     lpCandList = lpCandInfo->GetList(0);
