@@ -164,3 +164,5 @@
     - 辞書がソート済みと仮定して辞書スキャンを高速化。
     - Vibratoサポートを切り捨てる。
     - 言語バーとの連携をサポート。
+- 20XX-YY-ZZ Ver.1.0.1.8
+    - NotifyIME: take the index of the candidate list from 0 (#55).
