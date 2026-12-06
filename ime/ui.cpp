@@ -14,6 +14,35 @@ extern "C" {
 // WM_IME_SETCONTEXT で落とされているか)を、UIサーバーウィンドウのプロパティで覚える。
 // Chrome などは自前でインライン表示するため、このフラグを落としてくる。
 #define PROP_HIDE_COMP  TEXT("mzimeja.HideComp")
+#define LANGBAR_VISIBILITY_TIMER 1
+
+static void RefreshLanguageBarVisibility(HWND hwnd)
+{
+    HGLOBAL handle = GetUIExtraFromServerWnd(hwnd);
+    UIEXTRA *extra = LockUIExtra(hwnd);
+    if (!extra)
+        return;
+    ImmLangBar *bar = extra->langBar;
+    UnlockUIExtra(hwnd);
+    BOOL visible;
+    if (!ImmLangBar_GetVisibility(bar, &visible))
+        return;
+    if (!IsWindow(hwnd) || GetUIExtraFromServerWnd(hwnd) != handle)
+        return;
+    extra = LockUIExtra(hwnd);
+    if (!extra)
+        return;
+    if (extra->langBar == bar && extra->langBarVisible != visible) {
+        extra->langBarVisible = visible;
+        if (visible) {
+            if (IsWindow(extra->hwndStatus))
+                ShowWindow(extra->hwndStatus, SW_HIDE);
+        } else if (extra->langBarActive && extra->bStatusOpen) {
+            StatusWnd_Create(hwnd, extra);
+        }
+    }
+    UnlockUIExtra(hwnd);
+}
 
 static void SetLanguageBarActive(HWND hwnd, BOOL active)
 {
@@ -27,14 +56,17 @@ static void SetLanguageBarActive(HWND hwnd, BOOL active)
     if (!active) {
         bar = extra->langBar;
         extra->langBar = NULL;
+        extra->langBarVisible = FALSE;
     } else if (!extra->langBar && !extra->langBarStarting &&
                !TheIME.m_bWinLogOn && Config_GetDWORD(L"UseLanguageBar", TRUE)) {
         extra->langBarStarting = TRUE;
         start = TRUE;
     }
     UnlockUIExtra(hwnd);
-    if (!active)
+    if (!active) {
+        KillTimer(hwnd, LANGBAR_VISIBILITY_TIMER);
         ImmLangBar_Destroy(bar);
+    }
     if (!start)
         return;
 
@@ -51,6 +83,18 @@ static void SetLanguageBarActive(HWND hwnd, BOOL active)
         }
     }
     ImmLangBar_Destroy(bar);
+    if (IsWindow(hwnd) && GetUIExtraFromServerWnd(hwnd) == handle) {
+        extra = LockUIExtra(hwnd);
+        BOOL hasBar = extra && extra->langBar;
+        if (extra)
+            UnlockUIExtra(hwnd);
+        if (hasBar) {
+            if (SetTimer(hwnd, LANGBAR_VISIBILITY_TIMER, 500, NULL))
+                RefreshLanguageBarVisibility(hwnd);
+            else
+                DPRINTA("Language bar visibility timer failed: %lu\n", GetLastError());
+        }
+    }
 }
 
 static void UpdateLanguageBar(HWND hwnd)
@@ -77,7 +121,8 @@ void PASCAL ShowUIWindows(HWND hwndServer, BOOL fFlag)
     UIEXTRA *lpUIExtra = LockUIExtra(hwndServer);
     if (lpUIExtra) {
         if (IsWindow(lpUIExtra->hwndStatus)) {
-            ::ShowWindow(lpUIExtra->hwndStatus, nsw);
+            ::ShowWindow(lpUIExtra->hwndStatus,
+                         lpUIExtra->langBarVisible ? SW_HIDE : nsw);
         }
         if (IsWindow(lpUIExtra->hwndCand)) {
             ::ShowWindow(lpUIExtra->hwndCand, nsw);
@@ -144,7 +189,8 @@ void OnImeSetContext(HWND hWnd, HIMC hIMC, LPARAM lParam)
                 lpIMC->UnlockCompStr();
                 lpIMC->UnlockCandInfo();
                 StatusWnd_Update(lpUIExtra);
-                if (lpUIExtra->bStatusOpen && ::IsWindow(lpUIExtra->hwndStatus)) {
+                if (lpUIExtra->bStatusOpen && !lpUIExtra->langBarVisible &&
+                    ::IsWindow(lpUIExtra->hwndStatus)) {
                     ::ShowWindow(lpUIExtra->hwndStatus, SW_SHOWNOACTIVATE);
                 }
                 TheIME.UnlockIMC(hIMC);
@@ -313,6 +359,13 @@ LRESULT CALLBACK MZIMEWndProc(HWND hWnd, UINT message, WPARAM wParam,
         DPRINTA("WM_DESTROY\n");
         OnDestroy(hWnd);
         break;
+
+    case WM_TIMER:
+        if (wParam == LANGBAR_VISIBILITY_TIMER) {
+            RefreshLanguageBarVisibility(hWnd);
+            break;
+        }
+        return DefWindowProc(hWnd, message, wParam, lParam);
 
     case WM_UI_STATEMOVE: // IME状態ウィンドウが移動。
         // Set the position of the status window to UIExtra.

@@ -1,10 +1,13 @@
 #include "../ime/mzimeja.h"
 #include <msctf.h>
+#include <ctfutb.h>
 #include <olectl.h>
 #include <stdio.h>
 #include "../ime/langbar_compat.h"
 #include "../ime/langbar_imm.h"
 #include "../ime/resource.h"
+
+extern "C" void PASCAL ShowUIWindows(HWND hwnd, BOOL show);
 
 class TestMenu : public ITfMenu {
 public:
@@ -54,11 +57,129 @@ public:
     STDMETHODIMP OnUpdate(DWORD) { return S_OK; }
 };
 
+class VisibilityItem : public ITfLangBarItem {
+public:
+    DWORD status;
+    HRESULT result;
+    VisibilityItem() : status(0), result(S_OK) {}
+    STDMETHODIMP QueryInterface(REFIID, void **) { return E_NOINTERFACE; }
+    STDMETHODIMP_(ULONG) AddRef() { return 1; }
+    STDMETHODIMP_(ULONG) Release() { return 1; }
+    STDMETHODIMP GetInfo(TF_LANGBARITEMINFO *) { return E_NOTIMPL; }
+    STDMETHODIMP GetStatus(DWORD *value) { *value = status; return result; }
+    STDMETHODIMP Show(BOOL) { return E_NOTIMPL; }
+    STDMETHODIMP GetTooltipString(BSTR *) { return E_NOTIMPL; }
+};
+
+class VisibilityManager : public ITfLangBarMgr {
+public:
+    DWORD flags;
+    HRESULT result;
+    VisibilityManager() : flags(0), result(S_OK) {}
+    STDMETHODIMP QueryInterface(REFIID, void **) { return E_NOINTERFACE; }
+    STDMETHODIMP_(ULONG) AddRef() { return 1; }
+    STDMETHODIMP_(ULONG) Release() { return 1; }
+    STDMETHODIMP AdviseEventSink(ITfLangBarEventSink *, HWND, DWORD, DWORD *) { return E_NOTIMPL; }
+    STDMETHODIMP UnAdviseEventSink(DWORD) { return E_NOTIMPL; }
+    STDMETHODIMP GetThreadMarshalInterface(DWORD, DWORD, REFIID, IUnknown **) { return E_NOTIMPL; }
+    STDMETHODIMP GetThreadLangBarItemMgr(DWORD, ITfLangBarItemMgr **, DWORD *) { return E_NOTIMPL; }
+    STDMETHODIMP GetInputProcessorProfiles(DWORD, ITfInputProcessorProfiles **, DWORD *) { return E_NOTIMPL; }
+    STDMETHODIMP RestoreLastFocus(DWORD *, BOOL) { return E_NOTIMPL; }
+    STDMETHODIMP SetModalInput(ITfLangBarEventSink *, DWORD, DWORD) { return E_NOTIMPL; }
+    STDMETHODIMP ShowFloating(DWORD) { return E_NOTIMPL; }
+    STDMETHODIMP GetShowFloatingStatus(DWORD *value) { *value = flags; return result; }
+};
+
+static bool TestVisibility()
+{
+    VisibilityManager manager;
+    VisibilityItem item;
+    BOOL visible = FALSE;
+    if (ImmLangBar_GetDisplayVisibility(&manager, &item, NULL) != E_POINTER ||
+        ImmLangBar_GetDisplayVisibility(NULL, &item, &visible) != S_OK || visible)
+        return false;
+    const DWORD shown[] = { TF_SFT_SHOWNORMAL, TF_SFT_DOCK, TF_SFT_DESKBAND };
+    for (unsigned i = 0; i < _countof(shown); ++i) {
+        manager.flags = shown[i];
+        if (ImmLangBar_GetDisplayVisibility(&manager, &item, &visible) != S_OK || !visible)
+            return false;
+    }
+    manager.flags = TF_SFT_HIDDEN;
+    if (ImmLangBar_GetDisplayVisibility(&manager, &item, &visible) != S_OK || visible)
+        return false;
+    manager.flags = TF_SFT_MINIMIZED;
+    if (ImmLangBar_GetDisplayVisibility(&manager, &item, &visible) != S_OK || visible)
+        return false;
+    manager.flags = TF_SFT_SHOWNORMAL;
+    item.status = TF_LBI_STATUS_HIDDEN;
+    if (ImmLangBar_GetDisplayVisibility(&manager, &item, &visible) != S_OK || visible)
+        return false;
+    item.status = TF_LBI_STATUS_DISABLED;
+    if (ImmLangBar_GetDisplayVisibility(&manager, &item, &visible) != S_OK || visible)
+        return false;
+    item.status = 0;
+    manager.result = E_FAIL;
+    if (ImmLangBar_GetDisplayVisibility(&manager, &item, &visible) != E_FAIL || visible)
+        return false;
+    manager.result = S_OK;
+    item.result = E_FAIL;
+    return ImmLangBar_GetDisplayVisibility(&manager, &item, &visible) == E_FAIL && !visible;
+}
+
+static bool TestStatusWindowSuppression()
+{
+    WNDCLASS wc = {};
+    wc.lpfnWndProc = DefWindowProc;
+    wc.hInstance = GetModuleHandle(NULL);
+    wc.lpszClassName = TEXT("MzimejaLangBarTest");
+    wc.cbWndExtra = UIEXTRASIZE;
+    if (!RegisterClass(&wc))
+        return false;
+    HWND server = CreateWindow(wc.lpszClassName, TEXT(""), WS_POPUP,
+                               0, 0, 100, 100, NULL, NULL, wc.hInstance, NULL);
+    HWND status = CreateWindow(wc.lpszClassName, TEXT(""), WS_POPUP,
+                               0, 0, 100, 100, NULL, NULL, wc.hInstance, NULL);
+    HWND candidate = CreateWindow(wc.lpszClassName, TEXT(""), WS_POPUP,
+                                  0, 0, 100, 100, NULL, NULL, wc.hInstance, NULL);
+    HGLOBAL handle = GlobalAlloc(GHND, sizeof(UIEXTRA));
+    bool ok = server && status && candidate && handle;
+    if (ok) {
+        SetUIExtraToServerWnd(server, handle);
+        UIEXTRA *extra = LockUIExtra(server);
+        if (!extra) {
+            ok = false;
+        } else {
+            extra->hwndStatus = status;
+            extra->hwndCand = candidate;
+            extra->langBarVisible = TRUE;
+            ok = StatusWnd_Create(server, extra) == NULL;
+            UnlockUIExtra(server);
+            ShowUIWindows(server, TRUE);
+            ok = ok && !IsWindowVisible(status) && IsWindowVisible(candidate);
+            extra = LockUIExtra(server);
+            extra->langBarVisible = FALSE;
+            UnlockUIExtra(server);
+            ShowUIWindows(server, TRUE);
+            ok = ok && IsWindowVisible(status);
+            ShowUIWindows(server, FALSE);
+            ok = ok && !IsWindowVisible(status) && !IsWindowVisible(candidate);
+        }
+        SetUIExtraToServerWnd(server, NULL);
+    }
+    if (handle) GlobalFree(handle);
+    if (candidate) DestroyWindow(candidate);
+    if (status) DestroyWindow(status);
+    if (server) DestroyWindow(server);
+    UnregisterClass(wc.lpszClassName, wc.hInstance);
+    return ok;
+}
+
 int wmain()
 {
     TestMenu menu;
     DWORD conversion = IME_CMODE_NATIVE | IME_CMODE_FULLSHAPE | IME_CMODE_ROMAN;
-    bool ok = ImmLangBar_BuildMenu(NULL, TRUE, conversion) == E_POINTER &&
+    bool ok = TestVisibility() && TestStatusWindowSuppression() &&
+              ImmLangBar_BuildMenu(NULL, TRUE, conversion) == E_POINTER &&
               ImmLangBar_BuildMenu(&menu, TRUE, conversion) == S_OK &&
               menu.count == 15 &&
               menu.ids[0] == IDM_HIRAGANA &&

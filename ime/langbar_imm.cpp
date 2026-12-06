@@ -1,5 +1,6 @@
 #include "mzimeja.h"
 #include <msctf.h>
+#include <ctfutb.h>
 #include <oleauto.h>
 #include <olectl.h>
 #include <new>
@@ -221,12 +222,13 @@ extern "C" HRESULT ImmLangBar_BuildMenu(ITfMenu *menu, BOOL open, DWORD conversi
 struct ImmLangBar {
     HMODULE module;
     ITfLangBarItemMgr *manager;
+    ITfLangBarMgr *displayManager;
     ImmLangBarItem *item;
     bool uninitialize;
     bool added;
     bool updating;
     bool destroyPending;
-    ImmLangBar() : module(NULL), manager(NULL), item(NULL), uninitialize(false),
+    ImmLangBar() : module(NULL), manager(NULL), displayManager(NULL), item(NULL), uninitialize(false),
                    added(false), updating(false), destroyPending(false) {}
 };
 
@@ -269,7 +271,52 @@ extern "C" ImmLangBar *ImmLangBar_Create(HWND hwnd)
         ImmLangBar_Destroy(bar);
         return NULL;
     }
+    typedef HRESULT (WINAPI *CreateDisplayManager)(ITfLangBarMgr **);
+    CreateDisplayManager createDisplay = reinterpret_cast<CreateDisplayManager>(
+        GetProcAddress(bar->module, "TF_CreateLangBarMgr"));
+    hr = createDisplay ? createDisplay(&bar->displayManager) :
+                         HRESULT_FROM_WIN32(ERROR_PROC_NOT_FOUND);
+    if (FAILED(hr) || !bar->displayManager)
+        DPRINTA("Language bar display status unavailable: 0x%08lX\n", hr);
     return bar;
+}
+
+extern "C" HRESULT ImmLangBar_GetDisplayVisibility(ITfLangBarMgr *manager,
+                                                    ITfLangBarItem *item, BOOL *visible)
+{
+    if (!visible)
+        return E_POINTER;
+    *visible = FALSE;
+    if (!manager || !item)
+        return S_OK;
+    DWORD itemStatus = 0;
+    HRESULT hr = item->GetStatus(&itemStatus);
+    if (FAILED(hr) || (itemStatus & (TF_LBI_STATUS_HIDDEN | TF_LBI_STATUS_DISABLED)))
+        return hr;
+    DWORD flags = 0;
+    hr = manager->GetShowFloatingStatus(&flags);
+    if (SUCCEEDED(hr))
+        *visible = (flags & (TF_SFT_SHOWNORMAL | TF_SFT_DOCK | TF_SFT_DESKBAND)) != 0;
+    return hr;
+}
+
+extern "C" BOOL ImmLangBar_GetVisibility(ImmLangBar *bar, BOOL *visible)
+{
+    if (!visible)
+        return FALSE;
+    *visible = FALSE;
+    if (!bar)
+        return TRUE;
+    if (bar->updating)
+        return FALSE;
+    bar->updating = true;
+    HRESULT hr = ImmLangBar_GetDisplayVisibility(bar->displayManager, bar->item, visible);
+    if (FAILED(hr))
+        DPRINTA("Language bar display status failed: 0x%08lX\n", hr);
+    bar->updating = false;
+    if (bar->destroyPending)
+        ImmLangBar_Destroy(bar);
+    return TRUE;
 }
 
 extern "C" void ImmLangBar_Update(ImmLangBar *bar)
@@ -306,6 +353,8 @@ extern "C" void ImmLangBar_Destroy(ImmLangBar *bar)
     }
     if (bar->manager)
         bar->manager->Release();
+    if (bar->displayManager)
+        bar->displayManager->Release();
     if (bar->module)
         FreeLibrary(bar->module);
     if (bar->uninitialize)

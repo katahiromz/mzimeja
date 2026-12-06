@@ -32,7 +32,7 @@ extern "C" {
 HWND StatusWnd_Create(HWND hWnd, UIEXTRA *lpUIExtra)
 {
     // ログオンに対しては状態ウィンドウを表示しない。
-    if (TheIME.m_bWinLogOn)
+    if (TheIME.m_bWinLogOn || lpUIExtra->langBarVisible)
         return NULL;
 
     const DWORD style = WS_DISABLED | WS_POPUP; // ウィンドウスタイル。
