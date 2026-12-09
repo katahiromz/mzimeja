@@ -123,8 +123,8 @@ DoProcessKey(
         }
         break;
     case VK_OEM_3: // '~'
-        // 英語キーボードなどの Alt+~ を処理する
-        if (bAlt && !bShift && !bCtrl) {
+        // US配列では~の入力にShiftが必要なので、Shiftの有無は問わない。
+        if (bAlt && !bCtrl) {
             if (bDoAction)
                 ImmSetOpenStatus(hIMC, !bOpen);
         } else {
