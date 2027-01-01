@@ -7,8 +7,8 @@
 
 // 寸法（ピクセル単位）。
 #define CX_MINICAPTION 10
-#define CX_BUTTON 24
-#define CY_BUTTON 24
+#define CX_BUTTON 16
+#define CY_BUTTON 16
 #define CX_BTNEDGE 2
 #define CY_BTNEDGE 2
 
@@ -40,13 +40,8 @@ HWND StatusWnd_Create(HWND hWnd, UIEXTRA *lpUIExtra)
     HWND hwndStatus = lpUIExtra->hwndStatus;
     if (!::IsWindow(hwndStatus)) { // 状態ウィンドウがないか？
         // 状態ウィンドウのサイズを計算する。
-        INT cx, cy;
-        cx = CX_MINICAPTION + CX_BUTTON * 3;
-        cx += ::GetSystemMetrics(SM_CXFIXEDFRAME) * 2;
-        cx += 3 * CX_BTNEDGE * 2;
-        cy = CY_BUTTON;
-        cy += ::GetSystemMetrics(SM_CXFIXEDFRAME) * 2;
-        cy += 2 * CY_BTNEDGE;
+        INT cx = CX_MINICAPTION + CX_BUTTON * 3 + (::GetSystemMetrics(SM_CXFIXEDFRAME) * 2) + (3 * CX_BTNEDGE * 2);
+        INT cy = CY_BUTTON + (2 * ::GetSystemMetrics(SM_CXFIXEDFRAME)) + (2 * CY_BTNEDGE);
         POINT pt;
         if (!Config_GetData(L"ptStatusWindow", &pt, sizeof(pt))) { // 位置情報があるか？
             // ワークエリアを使って位置を初期化する。
